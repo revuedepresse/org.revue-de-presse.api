@@ -28,12 +28,24 @@ php_admin_value[error_log]              = /var/www/__SERVICE__/var/log/php.revue
 
 ping.path                               = /ping
 
+; `dynamic` scales the pool between its floor and max_children, but
+; start_servers decides where it begins and min_spare_servers the floor it
+; never falls below. With all three at max_children the pool forks every
+; worker at start-up and then keeps them: it holds memory in proportion to
+; its ceiling rather than to the work it is doing, which is `dynamic` in
+; name and static at full size in effect. A pool left that way reports
+; nearly all of its workers idle whatever the traffic.
+;
+; max_children stays where it is. It is a ceiling, it costs nothing while
+; it goes unused, and lowering it is what would cost latency in a burst.
+; Only the floor moves, so the pool starts small and grows on demand --
+; which is what `dynamic` is for.
 pm                                      = dynamic
 pm.max_children                         = 300
-pm.min_spare_servers                    = 150
-pm.max_spare_servers                    = 300
+pm.min_spare_servers                    = 4
+pm.max_spare_servers                    = 24
 pm.max_requests                         = 300
-pm.start_servers                        = 300
+pm.start_servers                        = 8
 pm.status_path                          = /status
 
 prefix                                  = /var/www/__SERVICE__/public
