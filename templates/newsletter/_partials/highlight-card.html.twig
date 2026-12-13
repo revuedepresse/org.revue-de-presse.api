@@ -16,11 +16,11 @@
       <div class="rank">{{ highlight.rank }}. <a href="https://bsky.app/profile/{{ highlight.screen_name }}" style="color:inherit;text-decoration:none">{{ highlight.screen_name }}</a></div>
       {% if highlight.text %}<div class="text">{{ highlight.text|nl2br }}</div>{% endif %}
       <div class="meta">
-        <a href="{{ highlight.url }}" style="color:#657786;text-decoration:none">{{ highlight.date_fr }}</a>
+        {% if highlight.url %}<a href="{{ highlight.url }}" style="color:#657786;text-decoration:underline">{{ highlight.date_fr }}</a>{% else %}<span style="color:#657786">{{ highlight.date_fr }}</span>{% endif %}
         &nbsp;·&nbsp; <span class="vanity-retweets"><img src="{{ icon_reposts|default('') }}" width="14" height="14" alt="" style="vertical-align:middle;border:0;margin-right:2px"> {{ highlight.reposts }}</span>
         &nbsp; <span class="vanity-likes"><img src="{{ icon_likes|default('') }}" width="14" height="14" alt="" style="vertical-align:middle;border:0;margin-right:2px"> {{ highlight.likes }}</span>
       </div>
-      <div class="url"><a href="{{ highlight.url }}">{{ highlight.url }}</a></div>
+      {% if highlight.url %}<div class="url"><a href="{{ highlight.url }}">{{ highlight.url }}</a></div>{% endif %}
     </td>
   </tr>
 </table>

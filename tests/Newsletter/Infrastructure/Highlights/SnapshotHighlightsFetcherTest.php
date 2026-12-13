@@ -73,4 +73,82 @@ final class SnapshotHighlightsFetcherTest extends TestCase
         self::assertSame('fr-coop-medias.end-of-day', $screenName('2026-05-23', Edition::FrenchAndCoopMedias));
         self::assertSame('fr.first-sighting', $screenName('2018-01-01', Edition::FrenchMedia));
     }
+
+    public function test_the_date_links_to_the_post_it_describes(): void
+    {
+        // Real snapshot rows carry no 'url' at all: they carry the at:// URI
+        // the network addresses a post by. Without deriving the link from it
+        // the newsletter renders <a href="">, which reads as a link and goes
+        // nowhere.
+        $reader = new class implements SnapshotReader {
+            public function read(string $date, PublisherList $list = PublisherList::FrenchMedia, Ranking $ranking = Ranking::FirstSighting): array {
+                return [[
+                    'screen_name'    => 'humanite.fr',
+                    'publication_id' => 'at://did:plc:vaats7pht5zoubxm6zaxq2zd/app.bsky.feed.post/3mrf7xzy3u72s',
+                    'text'           => 'Une publication',
+                    'date'           => '2026-07-24T11:15:00',
+                    'reposts'        => 3, 'likes' => 4,
+                ]];
+            }
+        };
+
+        $views = (new SnapshotHighlightsFetcher($reader))->fetchTop10(new \DateTimeImmutable('2026-07-24'));
+
+        self::assertSame(
+            'https://bsky.app/profile/humanite.fr/post/3mrf7xzy3u72s',
+            $views[0]->url,
+        );
+    }
+
+    public function test_an_explicit_url_is_preferred_over_a_derived_one(): void
+    {
+        $reader = new class implements SnapshotReader {
+            public function read(string $date, PublisherList $list = PublisherList::FrenchMedia, Ranking $ranking = Ranking::FirstSighting): array {
+                return [[
+                    'screen_name'    => 'afp.com',
+                    'publication_id' => 'at://did:plc:x/app.bsky.feed.post/abc',
+                    'url'            => 'https://bsky.app/profile/afp.com/post/explicit',
+                    'text'           => '.', 'reposts' => 1, 'likes' => 1,
+                ]];
+            }
+        };
+
+        $views = (new SnapshotHighlightsFetcher($reader))->fetchTop10(new \DateTimeImmutable('2026-07-24'));
+
+        self::assertSame('https://bsky.app/profile/afp.com/post/explicit', $views[0]->url);
+    }
+
+    public function test_each_post_shows_its_own_publication_time(): void
+    {
+        // Every card used to repeat the issue's date, so ten posts published
+        // across a day all claimed the same moment.
+        $reader = new class implements SnapshotReader {
+            public function read(string $date, PublisherList $list = PublisherList::FrenchMedia, Ranking $ranking = Ranking::FirstSighting): array {
+                return [
+                    ['screen_name' => 'humanite.fr', 'text' => '.', 'date' => '2026-07-24T11:15:00', 'reposts' => 1, 'likes' => 1],
+                    ['screen_name' => 'afp.com',     'text' => '.', 'date' => '2026-07-24T15:23:18', 'reposts' => 1, 'likes' => 1],
+                ];
+            }
+        };
+
+        $views = (new SnapshotHighlightsFetcher($reader))->fetchTop10(new \DateTimeImmutable('2026-07-24'));
+
+        self::assertNotSame($views[0]->date_fr, $views[1]->date_fr);
+        self::assertStringContainsString('11:15', $views[0]->date_fr);
+        self::assertStringContainsString('15:23', $views[1]->date_fr);
+    }
+
+    public function test_a_row_without_a_usable_link_renders_no_anchor(): void
+    {
+        // Better a plain date than an anchor that goes nowhere.
+        $reader = new class implements SnapshotReader {
+            public function read(string $date, PublisherList $list = PublisherList::FrenchMedia, Ranking $ranking = Ranking::FirstSighting): array {
+                return [['screen_name' => 'humanite.fr', 'text' => '.', 'reposts' => 1, 'likes' => 1]];
+            }
+        };
+
+        $views = (new SnapshotHighlightsFetcher($reader))->fetchTop10(new \DateTimeImmutable('2026-07-24'));
+
+        self::assertSame('', $views[0]->url);
+    }
 }

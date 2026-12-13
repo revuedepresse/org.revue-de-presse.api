@@ -6,7 +6,8 @@ Top 10 des publications {{ publishers }} les plus relayées sur Bluesky le {{ da
 {{ h.rank }}. {{ h.screen_name }}
 {% if h.text %}    {{ h.text }}
 {% endif %}    {{ h.date_fr }} · {{ h.reposts }} reposts · {{ h.likes }} likes
-    {{ h.url }}
+{% if h.url %}    {{ h.url }}
+{% endif %}
 
 {% endfor %}
 Voir la revue de presse complète : https://revue-de-presse.org
