@@ -33,19 +33,67 @@ final class SnapshotHighlightsFetcher implements DailyHighlightsSource
                 screen_name: (string) ($row['screen_name'] ?? $row['screenName'] ?? ''),
                 avatar_url: $row['avatar_url'] ?? $row['avatarUrl'] ?? null,
                 text: $this->cleanText((string) ($row['text'] ?? '')),
-                date_fr: $this->formatDateFr($date),
+                date_fr: $this->formatPublishedAt($row, $date),
                 reposts: (int) ($row['reposts'] ?? 0),
                 likes: (int) ($row['likes'] ?? 0),
-                url: (string) ($row['url'] ?? ''),
+                url: $this->postUrl($row),
             );
         }
         return $views;
     }
 
-    private function formatDateFr(\DateTimeImmutable $date): string
+    /**
+     * The link the date carries. Snapshot rows address a post by its at://
+     * URI, so the web URL is derived from it — the same derivation the site
+     * uses, kept in one place rather than written twice.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function postUrl(array $row): string
     {
-        $fmt = new \IntlDateFormatter('fr_FR', \IntlDateFormatter::LONG, \IntlDateFormatter::NONE);
-        return $fmt->format($date);
+        $explicit = $row['url'] ?? null;
+        if (is_string($explicit) && $explicit !== '') {
+            return $explicit;
+        }
+
+        $publicationId = (string) ($row['publication_id'] ?? '');
+        $screenName    = (string) ($row['screen_name'] ?? '');
+        if ($screenName === '' || !str_starts_with($publicationId, 'at://')) {
+            // No anchor at all beats one that goes nowhere.
+            return '';
+        }
+
+        $parts = explode('/', $publicationId);
+        $rkey  = (string) end($parts);
+
+        return $rkey === '' ? '' : 'https://bsky.app/profile/' . $screenName . '/post/' . $rkey;
+    }
+
+    /**
+     * A post's own moment, not the issue's. Ten posts gathered across a day
+     * were all stamped with the issue date, which made the time meaningless.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function formatPublishedAt(array $row, \DateTimeImmutable $fallback): string
+    {
+        $raw = $row['publicationDateTime'] ?? $row['date'] ?? null;
+        $at  = $fallback;
+        if (is_string($raw) && $raw !== '') {
+            try {
+                $at = new \DateTimeImmutable($raw);
+            } catch (\Throwable) {
+                $at = $fallback;
+            }
+        }
+
+        $fmt = new \IntlDateFormatter(
+            'fr_FR',
+            \IntlDateFormatter::LONG,
+            is_string($raw) && $raw !== '' ? \IntlDateFormatter::SHORT : \IntlDateFormatter::NONE,
+        );
+
+        return (string) $fmt->format($at);
     }
 
     private function cleanText(string $raw): string
