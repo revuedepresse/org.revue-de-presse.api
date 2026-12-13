@@ -5,6 +5,7 @@ namespace App\Newsletter\Domain\Service;
 
 use App\Newsletter\Domain\Entity\Subscriber;
 use App\Newsletter\Infrastructure\Config\NewsletterConfig;
+use App\Newsletter\Domain\ValueObject\MailPurpose;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
@@ -42,6 +43,11 @@ final class DailyReportRenderer
         $email->getHeaders()->addTextHeader('Auto-Submitted', 'auto-generated');
         $email->getHeaders()->addTextHeader('Precedence', 'bulk');
         $email->getHeaders()->addTextHeader('X-Mailer', 'Revue-de-presse');
+
+        // Why this message exists, and for which edition, so the delivery
+        // record can say more than that something was sent to somebody.
+        $email->getHeaders()->addTextHeader(MailPurpose::HEADER, MailPurpose::DailyReport->value);
+        $email->getHeaders()->addTextHeader('X-Rdp-Edition', $recipient->edition()->value);
 
         return $email;
     }

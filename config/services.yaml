@@ -58,6 +58,17 @@ services:
     App\Newsletter\Domain\Repository\SubscriberRepository:
         alias: App\Newsletter\Infrastructure\Repository\DoctrineSubscriberRepository
 
+    App\Newsletter\Infrastructure\Repository\DbalMailDeliveryLog: ~
+
+    App\Newsletter\Domain\Repository\MailDeliveryLog:
+        alias: App\Newsletter\Infrastructure\Repository\DbalMailDeliveryLog
+
+    # Listens to the transport, so a sending path added later is recorded
+    # without anyone remembering to wire it up.
+    App\Newsletter\Infrastructure\Mail\MailDeliveryRecorder:
+        tags:
+            - { name: 'kernel.event_subscriber' }
+
     App\Newsletter\Infrastructure\Service\RandomTokenGenerator: ~
 
     App\Newsletter\Domain\Service\TokenGenerator:

@@ -5,6 +5,7 @@ namespace App\Newsletter\Infrastructure\Mail;
 
 use App\Newsletter\Domain\ValueObject\Edition;
 use App\Newsletter\Domain\ValueObject\EmailAddress;
+use App\Newsletter\Domain\ValueObject\MailPurpose;
 use App\Newsletter\Infrastructure\Config\NewsletterConfig;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\Mailer\MailerInterface;
@@ -43,6 +44,16 @@ final class ConfirmationMailer
                 'confirm_ttl_days' => intdiv($this->config->confirmTtlHours + 23, 24),
                 'newsletter_name' => implode(' et ', $names),
             ]);
+
+        // Why this message exists, for whoever reads the delivery record
+        // later. The transport knows the outcome and nothing else; this is
+        // the only point at which the reason is still known.
+        $msg->getHeaders()->addTextHeader(MailPurpose::HEADER, MailPurpose::Confirmation->value);
+        $msg->getHeaders()->addTextHeader(
+            'X-Rdp-Edition',
+            implode(',', array_map(static fn(array $pair): string => $pair[0]->value, $tokensByEdition)),
+        );
+
         $this->mailer->send($msg);
     }
 }
