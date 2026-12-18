@@ -55,7 +55,7 @@
         "symfony/rate-limiter": "^7.4",
         "symfony/security-bundle": "^7.4",
         "symfony/security-core": "^7.4",
-        "symfony/security-csrf": "^7.4",
+        "symfony/security-csrf": "^8.2",
         "symfony/string": "^8.1",
         "symfony/translation": "^7.4",
         "symfony/translation-contracts": "^3",
