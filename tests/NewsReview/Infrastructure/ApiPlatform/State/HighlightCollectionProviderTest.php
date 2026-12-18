@@ -7,6 +7,9 @@ use ApiPlatform\Metadata\GetCollection;
 use App\NewsReview\Domain\Model\HighlightDto;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightFilters;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer;
+use App\NewsReview\Domain\EndOfDay\PostLinks;
+use App\NewsReview\Domain\Snapshot\HighlightLinkRepair;
+use App\NewsReview\Domain\Snapshot\TruncatedLinkExpander;
 use App\NewsReview\Infrastructure\ApiPlatform\State\HighlightCollectionProvider;
 use App\Tests\NewsReview\Infrastructure\Repository\InMemorySnapshotReader;
 use PHPUnit\Framework\TestCase;
@@ -38,6 +41,7 @@ class HighlightCollectionProviderTest extends TestCase
             $reader,
             new HighlightFilters(),
             new HighlightNormalizer(),
+            self::noRepair(),
             null,
             $stack,
             new NullLogger(),
@@ -61,6 +65,7 @@ class HighlightCollectionProviderTest extends TestCase
             $reader,
             new HighlightFilters(),
             new HighlightNormalizer(),
+            self::noRepair(),
             null,
             $stack,
             new NullLogger(),
@@ -94,6 +99,7 @@ class HighlightCollectionProviderTest extends TestCase
                 $reader,
                 new HighlightFilters(),
                 new HighlightNormalizer(),
+            self::noRepair(),
                 null,
                 $stack,
                 new NullLogger(),
@@ -134,6 +140,7 @@ class HighlightCollectionProviderTest extends TestCase
                 $reader,
                 new HighlightFilters(),
                 new HighlightNormalizer(),
+            self::noRepair(),
                 null,
                 $stack,
                 new NullLogger(),
@@ -174,6 +181,7 @@ class HighlightCollectionProviderTest extends TestCase
                 $reader,
                 new HighlightFilters(),
                 new HighlightNormalizer(),
+            self::noRepair(),
                 null,
                 $stack,
                 new NullLogger(),
@@ -201,6 +209,7 @@ class HighlightCollectionProviderTest extends TestCase
             new InMemorySnapshotReader(),
             new HighlightFilters(),
             new HighlightNormalizer(),
+            self::noRepair(),
             null,
             $stack,
             new NullLogger(),
@@ -221,6 +230,7 @@ class HighlightCollectionProviderTest extends TestCase
             new InMemorySnapshotReader(),
             new HighlightFilters(),
             new HighlightNormalizer(),
+            self::noRepair(),
             null,
             $stack,
             new NullLogger(),
@@ -246,6 +256,7 @@ class HighlightCollectionProviderTest extends TestCase
             $reader,
             new HighlightFilters(),
             new HighlightNormalizer(),
+            self::noRepair(),
             null,
             $stack,
             new NullLogger(),
@@ -255,5 +266,17 @@ class HighlightCollectionProviderTest extends TestCase
         $provider->provide(new GetCollection(uriTemplate: '/highlights'));
 
         self::assertSame('bypass', $request->attributes->get('_highlights_cache'));
+    }
+
+    private static function noRepair(): HighlightLinkRepair
+    {
+        $silent = new class implements PostLinks {
+            public function linksByUri(array $uris): array
+            {
+                return [];
+            }
+        };
+
+        return new HighlightLinkRepair($silent, new TruncatedLinkExpander(), new NullLogger());
     }
 }

@@ -9,6 +9,7 @@ use App\NewsReview\Domain\Model\HighlightDto;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightFilters;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer;
 use App\NewsReview\Domain\Snapshot\PublisherList;
+use App\NewsReview\Domain\Snapshot\HighlightLinkRepair;
 use App\NewsReview\Domain\Snapshot\Ranking;
 use App\NewsReview\Domain\Snapshot\SnapshotReader;
 use App\NewsReview\Domain\Snapshot\UnknownPublisherList;
@@ -28,6 +29,7 @@ final class HighlightCollectionProvider implements ProviderInterface
         private readonly SnapshotReader $reader,
         private readonly HighlightFilters $filters,
         private readonly HighlightNormalizer $normalizer,
+        private readonly HighlightLinkRepair $linkRepair,
         private readonly ?RedisCache $redis,
         private readonly RequestStack $requestStack,
         private readonly LoggerInterface $logger,
@@ -90,7 +92,9 @@ final class HighlightCollectionProvider implements ProviderInterface
         }
         $filtered = $this->filters->apply(array_values($statuses), $params);
 
-        return array_map(fn(array $raw): HighlightDto => $this->normalizer->toDto($raw), $filtered);
+        return $this->linkRepair->repair(
+            array_map(fn(array $raw): HighlightDto => $this->normalizer->toDto($raw), $filtered),
+        );
     }
 
     private function dtosFromRaw(array $rows): array

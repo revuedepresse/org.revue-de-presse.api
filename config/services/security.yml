@@ -40,11 +40,26 @@ services:
     App\NewsReview\Domain\Snapshot\Filter\HighlightFilters: ~
     App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer: ~
 
+    App\NewsReview\Domain\Snapshot\TruncatedLinkExpander: ~
+
+    # The addresses Bluesky cut short are read back from the facets of the posts
+    # a page actually shows, through the same public endpoint the end-of-day
+    # rebuild already calls.
+    App\NewsReview\Domain\EndOfDay\PostLinks:
+        alias: App\NewsReview\Domain\EndOfDay\Interactions
+
+    App\NewsReview\Domain\Snapshot\HighlightLinkRepair:
+        arguments:
+            $links:    '@App\NewsReview\Domain\EndOfDay\PostLinks'
+            $expander: '@App\NewsReview\Domain\Snapshot\TruncatedLinkExpander'
+            $logger:   '@logger'
+
     App\NewsReview\Infrastructure\ApiPlatform\State\HighlightCollectionProvider:
         arguments:
             $reader:       '@App\NewsReview\Domain\Snapshot\SnapshotReader'
             $filters:      '@App\NewsReview\Domain\Snapshot\Filter\HighlightFilters'
             $normalizer:   '@App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer'
+            $linkRepair:   '@App\NewsReview\Domain\Snapshot\HighlightLinkRepair'
             $redis:        '@App\Infrastructure\Cache\RedisCache'
             $requestStack: '@request_stack'
             $logger:       '@logger'

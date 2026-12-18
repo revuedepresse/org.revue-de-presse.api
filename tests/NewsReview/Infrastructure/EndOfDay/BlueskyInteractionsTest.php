@@ -92,4 +92,40 @@ final class BlueskyInteractionsTest extends TestCase
         $headers = implode("\n", $this->requests[0][2]['headers'] ?? []);
         self::assertStringContainsString('revue-de-presse.org', $headers);
     }
+
+    public function test_it_reads_the_whole_addresses_a_post_links_to(): void
+    {
+        $interactions = $this->client(static fn(string $url): MockResponse => self::json(['posts' => [[
+            'uri' => 'at://did:plc:x/app.bsky.feed.post/1',
+            'record' => ['facets' => [
+                ['features' => [['$type' => 'app.bsky.richtext.facet#link', 'uri' => 'https://www.youtube.com/watch?v=X0HYRAfeD6o&t=1234s']]],
+                ['features' => [['$type' => 'app.bsky.richtext.facet#mention', 'did' => 'did:plc:y']]],
+            ]],
+        ]]]));
+
+        self::assertSame(
+            ['at://did:plc:x/app.bsky.feed.post/1' => ['https://www.youtube.com/watch?v=X0HYRAfeD6o&t=1234s']],
+            $interactions->linksByUri(['at://did:plc:x/app.bsky.feed.post/1']),
+        );
+    }
+
+    public function test_it_reads_links_25_posts_at_a_time(): void
+    {
+        $uris = array_map(static fn(int $i): string => "at://did:plc:x/app.bsky.feed.post/$i", range(1, 30));
+        $interactions = $this->client(static fn(string $url): MockResponse => self::json(['posts' => []]));
+
+        $interactions->linksByUri($uris);
+
+        self::assertCount(2, $this->requests);
+    }
+
+    public function test_it_reports_no_link_for_a_post_that_carries_none(): void
+    {
+        $interactions = $this->client(static fn(string $url): MockResponse => self::json(['posts' => [[
+            'uri' => 'at://did:plc:x/app.bsky.feed.post/1',
+            'record' => ['text' => 'pas de lien'],
+        ]]]));
+
+        self::assertSame([], $interactions->linksByUri(['at://did:plc:x/app.bsky.feed.post/1']));
+    }
 }

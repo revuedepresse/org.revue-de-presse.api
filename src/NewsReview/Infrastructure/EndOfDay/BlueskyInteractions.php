@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\NewsReview\Infrastructure\EndOfDay;
 
 use App\NewsReview\Domain\EndOfDay\Interactions;
+use App\NewsReview\Domain\EndOfDay\PostLinks;
 use App\NewsReview\Domain\EndOfDay\Tid;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -13,7 +14,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * Constellation, a public index of links between AT Protocol records, since
  * Bluesky's API returns reposters without the time they reposted.
  */
-final class BlueskyInteractions implements Interactions
+final class BlueskyInteractions implements Interactions, PostLinks
 {
     private const APP_VIEW = 'https://public.api.bsky.app/xrpc/';
     private const CONSTELLATION = 'https://constellation.microcosm.blue/links';
@@ -42,6 +43,42 @@ final class BlueskyInteractions implements Interactions
         }
 
         return $counts;
+    }
+
+    /**
+     * The addresses a post links to, in full.
+     *
+     * Bluesky keeps a long address twice: the post's text carries the display
+     * form its author's client wrote, cut short with an ellipsis, and the
+     * record's facets carry the address whole. Only the first is served to us,
+     * so the second is read back here.
+     *
+     * @param list<string> $uris
+     *
+     * @return array<string, list<string>>
+     */
+    public function linksByUri(array $uris): array
+    {
+        $links = [];
+        foreach (array_chunk($uris, 25) as $chunk) {
+            $query = implode('&', array_map(static fn(string $uri): string => 'uris=' . rawurlencode($uri), $chunk));
+            $body = $this->get(self::APP_VIEW . 'app.bsky.feed.getPosts?' . $query);
+            foreach ($body['posts'] ?? [] as $post) {
+                $whole = [];
+                foreach ($post['record']['facets'] ?? [] as $facet) {
+                    foreach ($facet['features'] ?? [] as $feature) {
+                        if (isset($feature['uri']) && is_string($feature['uri'])) {
+                            $whole[] = $feature['uri'];
+                        }
+                    }
+                }
+                if ($whole !== []) {
+                    $links[(string) $post['uri']] = $whole;
+                }
+            }
+        }
+
+        return $links;
     }
 
     public function repostTimes(string $uri): array
