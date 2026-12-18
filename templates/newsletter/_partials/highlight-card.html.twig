@@ -3,10 +3,6 @@
    letter that includes this card — calling email.image() here would attach a
    copy per card — and reach this template through the including context. #}
 {# Receives: { rank, screen_name, avatar_url, text, date_fr, reposts, likes, url } #}
-{# The date is the link to the post: the card used to print the whole URL again on a line
-   of its own under it, which said the same thing twice and, being unbreakable, pushed the
-   card wide on a phone. The plain-text part still prints the URL, since no date can be made
-   clickable there. #}
 <table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0">
   <tr>
     {% if highlight.avatar_url %}

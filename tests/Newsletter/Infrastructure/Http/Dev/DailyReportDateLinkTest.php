@@ -5,14 +5,6 @@ namespace App\Tests\Newsletter\Infrastructure\Http\Dev;
 
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
-/**
- * The date is the link to the post, and the only one in the card's footer.
- *
- * The card used to print the whole post URL again on a line of its own under
- * the date, which said the same thing twice and, being unbreakable, pushed the
- * card wide on a phone. The plain-text part keeps the URL: nothing there can be
- * made clickable, so removing it would leave the post unreachable.
- */
 final class DailyReportDateLinkTest extends WebTestCase
 {
     public function test_the_date_carries_the_post_link(): void
