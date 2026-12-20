@@ -1,0 +1,91 @@
+name: Mirror the hardened PHP base
+
+# The deploy host builds the images itself and holds no credential for the
+# hardened registry. Rather than put a Docker Hub token on that host, the
+# authenticated pull happens here and the result is republished to the registry
+# the host is already trusted with.
+#
+# Freshness is the point of a hardened base, so this runs daily. A run that
+# fails is the signal that the mirror has gone stale; treat it as one.
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: mirror-hardened-base
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # -fpm is the runtime the service image ships; -dev is the builder,
+        # which carries the PHP source the three missing extensions are
+        # compiled from. Both must come from the same release.
+        tag:
+          - 8.5-fpm
+          - 8.5-dev
+
+    steps:
+      # Deliberately no marketplace actions here. The runner already has the
+      # Docker CLI, and this repository allows only a short list of third-party
+      # actions; a mirror that needs none of them is one less thing to trust and
+      # one less pattern to allowlist.
+      - name: Sign in to the hardened registry
+        env:
+          DHI_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          DHI_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+        run: |
+          test -n "${DHI_TOKEN}"    || { echo '::error::DOCKERHUB_TOKEN is not set'; exit 1; }
+          test -n "${DHI_USERNAME}" || { echo '::error::DOCKERHUB_USERNAME variable is not set'; exit 1; }
+          printf '%s' "${DHI_TOKEN}" | docker login dhi.io --username "${DHI_USERNAME}" --password-stdin
+
+      - name: Sign in to the registry the deploy host trusts
+        run: |
+          printf '%s' '${{ secrets.GITHUB_TOKEN }}' \
+            | docker login ghcr.io --username '${{ github.actor }}' --password-stdin
+
+      # imagetools copies the manifest list rather than pulling and pushing a
+      # single architecture, so the mirror stays multi-architecture: this runner
+      # is amd64 and the image is also consumed on arm64.
+      - name: Copy ${{ matrix.tag }}
+        id: copy
+        run: |
+          set -euo pipefail
+          source="dhi.io/php:${{ matrix.tag }}"
+          target="ghcr.io/${{ github.repository_owner }}/php:${{ matrix.tag }}"
+
+          docker buildx imagetools create --tag "${target}" "${source}"
+
+          digest="$(docker buildx imagetools inspect "${target}" \
+            --format '{{ .Manifest.Digest }}')"
+          echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+
+      - name: Report what the deploy should pin to
+        run: |
+          {
+            echo "### \`${{ matrix.tag }}\`"
+            echo
+            echo "Mirrored to \`ghcr.io/${{ github.repository_owner }}/php:${{ matrix.tag }}\`"
+            echo
+            echo "Pin with:"
+            echo
+            echo '```'
+            echo "ghcr.io/${{ github.repository_owner }}/php:${{ matrix.tag }}@${{ steps.copy.outputs.digest }}"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Sign out
+        if: always()
+        run: |
+          docker logout dhi.io  || true
+          docker logout ghcr.io || true

@@ -8,7 +8,12 @@
 
 ARG         DHI_PHP=8.5
 
-FROM        dhi.io/php:${DHI_PHP}-dev AS builder
+# Where the hardened base is pulled from. The deploy host has no credential for
+# dhi.io, so its builds take the same images from the registry it is already
+# trusted with, mirrored there daily by .github/workflows/mirror-hardened-base.yml.
+ARG         DHI_REGISTRY=ghcr.io/revuedepresse
+
+FROM        ${DHI_REGISTRY}/php:${DHI_PHP}-dev AS builder
 
 # Re-declared inside the stage: an ARG from before the first FROM reaches the
 # FROM lines only, not the stage body.
@@ -38,7 +43,7 @@ RUN         set -eux; \
             cp -L /usr/lib/*/libpq.so.5 /staging/lib/libpq.so.5
 
 
-FROM        dhi.io/php:${DHI_PHP}-fpm
+FROM        ${DHI_REGISTRY}/php:${DHI_PHP}-fpm
 
 ARG         DHI_PHP
 ARG         PROJECT
