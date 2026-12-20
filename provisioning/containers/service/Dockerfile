@@ -1,13 +1,19 @@
 ARG         PHP_VERSION=8.5.12
+# Pinned by digest so a rebuild is the same build. The tag
+# php@${PHP_DIGEST} still moves as the image is rebuilt.
+ARG        PHP_DIGEST=sha256:eec275cd99580e0a6e103dd343a7c160c86917003f6b9bba2d4c75d82419c683
 
-FROM        php:${PHP_VERSION}-fpm-bookworm AS builder
 
-COPY        ./_scripts /scripts
+FROM        php@${PHP_DIGEST} AS builder
+
+COPY        ./_scripts/requirements.sh \
+            ./_scripts/install-builder-requirements.sh \
+            /scripts/
 
 RUN         /bin/bash -c 'source /scripts/install-builder-requirements.sh'
 
 
-FROM        php:${PHP_VERSION}-fpm-bookworm
+FROM        php@${PHP_DIGEST}
 
 ARG         OWNER_GID
 ARG         OWNER_UID

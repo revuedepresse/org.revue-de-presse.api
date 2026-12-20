@@ -8,12 +8,22 @@
 
 ARG         DHI_PHP=8.5
 
+# Pinned by digest, not by tag, so a deploy builds the same image today and in
+# a month. The tags these came from move as the base is rebuilt for CVEs; the
+# mirror preserves the digest, because a manifest is content addressed, so the
+# same pin resolves upstream and in the mirror.
+#
+#   dhi.io/php:8.5-dev  as of 2026-12-20
+ARG         DHI_DEV_DIGEST=sha256:fe84661f4d5cbbf82870e0128d472d2b8536d621aef34cfbb6beb24f8e9d1e4d
+#   dhi.io/php:8.5-fpm  as of 2026-12-20
+ARG         DHI_FPM_DIGEST=sha256:ad01f9d5c8c2af9dec7a8aac5f81f35dc47ea2aa8ad3ced90da5f3b387a24456
+
 # Where the hardened base is pulled from. The deploy host has no credential for
 # dhi.io, so its builds take the same images from the registry it is already
 # trusted with, mirrored there daily by .github/workflows/mirror-hardened-base.yml.
 ARG         DHI_REGISTRY=ghcr.io/revuedepresse
 
-FROM        ${DHI_REGISTRY}/php:${DHI_PHP}-dev AS builder
+FROM        ${DHI_REGISTRY}/php@${DHI_DEV_DIGEST} AS builder
 
 # Re-declared inside the stage: an ARG from before the first FROM reaches the
 # FROM lines only, not the stage body.
@@ -23,10 +33,11 @@ ARG         DHI_PHP
 # composer.json declares the first two and the database is PostgreSQL. They are
 # core extensions, built from the PHP source the dev variant ships, because this
 # base carries none of the Docker official images' helper scripts.
-RUN         set -eux; \
+RUN         --mount=type=cache,target=/var/cache/apt,sharing=locked \
+            --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+            set -eux; \
             apt-get update --quiet; \
             apt-get install --assume-yes --quiet --no-install-recommends libpq-dev; \
-            rm -rf /var/lib/apt/lists/*; \
             ext_dir="$(php -r 'echo ini_get("extension_dir");')"; \
             for ext in bcmath pcntl pdo_pgsql; do \
                 cd "/usr/src/php-${DHI_PHP}/ext/${ext}"; \
@@ -43,7 +54,7 @@ RUN         set -eux; \
             cp -L /usr/lib/*/libpq.so.5 /staging/lib/libpq.so.5
 
 
-FROM        ${DHI_REGISTRY}/php:${DHI_PHP}-fpm
+FROM        ${DHI_REGISTRY}/php@${DHI_FPM_DIGEST}
 
 ARG         DHI_PHP
 ARG         PROJECT
