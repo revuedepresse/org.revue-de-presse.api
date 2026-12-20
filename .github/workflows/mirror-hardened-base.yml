@@ -89,3 +89,81 @@ jobs:
         run: |
           docker logout dhi.io  || true
           docker logout ghcr.io || true
+
+  # Each run republishes the two tags. When upstream has moved, the indexes
+  # they pointed at before stay in the registry with no tag on them, and so do
+  # the per-architecture manifests underneath. A private package is billed for
+  # what it stores, so they are removed here rather than left to accumulate.
+  prune:
+    needs: mirror
+    runs-on: ubuntu-latest
+
+    permissions:
+      packages: write
+
+    steps:
+      - name: Sign in to the registry the deploy host trusts
+        run: |
+          printf '%s' '${{ secrets.GITHUB_TOKEN }}' \
+            | docker login ghcr.io --username '${{ github.actor }}' --password-stdin
+
+      - name: Remove the versions no tag reaches
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+
+          # An untagged version is not spare by virtue of being untagged: a
+          # multi-architecture tag is an index whose per-architecture children
+          # carry no tag of their own. Deleting those breaks the tag that names
+          # them, so the set to keep is built first, and from the registry.
+          keep="$(mktemp)"
+          for tag in 8.5-fpm 8.5-dev; do
+            reference="ghcr.io/${OWNER}/php:${tag}"
+
+            # --format prints no trailing newline, so each value is put on a
+            # line of its own here. Appended directly, the index digest and the
+            # first child ran together and that child read as unreferenced.
+            index="$(docker buildx imagetools inspect "${reference}" \
+              --format '{{ .Manifest.Digest }}')"
+            children="$(docker buildx imagetools inspect "${reference}" --raw \
+              | jq -r '.manifests[]?.digest')"
+
+            if [ -z "${index}" ] || [ -z "${children}" ]; then
+              echo "::error::${tag} resolved no index or no child manifest"
+              exit 1
+            fi
+
+            printf '%s\n' "${index}" >> "${keep}"
+            printf '%s\n' "${children}" >> "${keep}"
+          done
+          sort -u -o "${keep}" "${keep}"
+
+          # Two tags, each an index naming at least two children: fewer than
+          # six digests means an inspect came back short, and pruning against a
+          # short list deletes what the tags still need.
+          kept="$(wc -l < "${keep}")"
+          if [ "${kept}" -lt 6 ]; then
+            echo "::error::only ${kept} digest(s) resolved from the tags; refusing to prune"
+            exit 1
+          fi
+          echo "keeping ${kept} digest(s) reachable from the tags"
+
+          removed=0
+          while read -r id digest; do
+            [ -n "${id}" ] || continue
+            if grep -qxF "${digest}" "${keep}"; then
+              continue
+            fi
+            echo "removing ${digest} (version ${id})"
+            gh api --silent -X DELETE \
+              "orgs/${OWNER}/packages/container/php/versions/${id}"
+            removed=$((removed + 1))
+          done < <(
+            gh api "orgs/${OWNER}/packages/container/php/versions?per_page=100" \
+              --jq '.[] | select((.metadata.container.tags // []) | length == 0)
+                        | "\(.id) \(.name)"'
+          )
+
+          echo "removed ${removed} version(s) no tag reached" >> "${GITHUB_STEP_SUMMARY}"
