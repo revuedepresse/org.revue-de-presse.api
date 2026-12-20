@@ -13,34 +13,21 @@ use Symfony\Component\Mime\BodyRendererInterface;
 use Symfony\Component\Mime\Email;
 
 /**
- * Gmail and Outlook refuse a `data:` URI in an image, so no image a letter
- * carries may be inlined that way.
- *
- * The brand logo is linked over https, the way the publisher avatars already
- * are. A cid: part is gated behind "load embedded images" in clients that
- * still fetch remote ones, which left the header logo blocked while the
- * avatars beside it rendered.
- *
- * It is linked off the newsletter's own base URL rather than off the site:
- * the site serves its images with `Cross-Origin-Resource-Policy: same-site`,
- * which a client rendering the letter in a web view refuses to embed.
+ * Every image a letter shows is linked off the configured base. Neither a
+ * `data:` URI nor a `cid:` part reaches a subscriber: the first is refused by
+ * Gmail and Outlook, the second is gated behind "load embedded images".
  */
 final class EmailImagesTest extends KernelTestCase
 {
-    /**
-     * Built from configuration, not pinned to a host: what the test holds the
-     * templates to is that they name the configured base, so a letter and a
-     * served page cannot end up pointing at different files.
-     */
-    private function logoUrl(): string
+    private function assetUrl(string $file): string
     {
         self::bootKernel();
         $base = self::getContainer()->get(NewsletterConfig::class)->baseUrl;
 
-        return rtrim($base, '/') . '/brand-logo.png';
+        return rtrim($base, '/') . '/' . $file;
     }
 
-    public function test_confirmation_email_links_its_logo_over_https(): void
+    public function test_confirmation_email_links_its_logo(): void
     {
         $email = (new TemplatedEmail())
             ->from(new Address('letters@revue-de-presse.org', 'Revue de presse'))
@@ -56,12 +43,14 @@ final class EmailImagesTest extends KernelTestCase
 
         $html = $this->renderHtml($email);
 
-        self::assertStringNotContainsString('data:image', $html);
-        self::assertStringContainsString(sprintf('<img src="%s"', $this->logoUrl()), $html);
-        self::assertSame([], $this->inlineImageNames($email));
+        self::assertStringContainsString(
+            sprintf('<img src="%s"', $this->assetUrl('brand-logo.png')),
+            $html,
+        );
+        self::assertNoImageTravelsWithTheMessage($email, $html);
     }
 
-    public function test_daily_letter_links_its_logo_and_attaches_its_metric_icons(): void
+    public function test_daily_letter_links_its_logo_and_metric_icons(): void
     {
         self::bootKernel();
         $renderer = self::getContainer()->get(DailyReportRenderer::class);
@@ -75,42 +64,54 @@ final class EmailImagesTest extends KernelTestCase
 
         $html = $this->renderHtml($email);
 
-        self::assertStringNotContainsString('data:image', $html);
-        self::assertStringContainsString(sprintf('<img src="%s"', $this->logoUrl()), $html);
-
-        // The logo no longer travels with the message. Three cards, and still
-        // one part per icon: attaching inside the card would put a copy of
-        // each icon in the message for every highlight.
-        $attached = $this->inlineImageNames($email);
-        sort($attached);
-        self::assertSame(['metric-likes.png', 'metric-reposts.png'], $attached);
-
-        // Each attached part is pointed at from the body, so none travels for
-        // nothing. The cid is generated, not the file name, so the parts
-        // themselves say what to look for.
-        foreach ($email->getAttachments() as $attachment) {
-            if ($attachment->getDisposition() !== 'inline') {
-                continue;
-            }
+        foreach (['brand-logo.png', 'metric-reposts.png', 'metric-likes.png'] as $file) {
             self::assertStringContainsString(
-                sprintf('cid:%s', $attachment->getContentId()),
+                sprintf('<img src="%s"', $this->assetUrl($file)),
                 $html,
             );
         }
+        self::assertNoImageTravelsWithTheMessage($email, $html);
     }
 
-    /**
-     * The same partial heads the pages, which are served rather than sent.
-     * They now point at the same URL as the letters, so one file being moved
-     * or renamed cannot leave the two disagreeing.
-     */
-    public function test_confirmation_page_uses_the_same_logo_url(): void
+    public function test_daily_letter_leaves_no_image_source_empty(): void
+    {
+        self::bootKernel();
+        $renderer = self::getContainer()->get(DailyReportRenderer::class);
+        $date = new \DateTimeImmutable('2026-11-14');
+
+        $html = $this->renderHtml($renderer->render(
+            PreviewFixtures::sampleSubscriber(),
+            PreviewFixtures::highlights(3, $date),
+            $date,
+        ));
+
+        self::assertStringNotContainsString('<img src=""', $html);
+    }
+
+    public function test_confirmation_page_links_the_same_logo(): void
     {
         self::bootKernel();
         $html = self::getContainer()->get('twig')->render('newsletter/confirmed.html.twig');
 
         self::assertStringNotContainsString('data:image', $html);
-        self::assertStringContainsString(sprintf('<img src="%s"', $this->logoUrl()), $html);
+        self::assertStringContainsString(
+            sprintf('<img src="%s"', $this->assetUrl('brand-logo.png')),
+            $html,
+        );
+    }
+
+    private static function assertNoImageTravelsWithTheMessage(Email $email, string $html): void
+    {
+        self::assertStringNotContainsString('data:image', $html);
+        self::assertStringNotContainsString('cid:', $html);
+
+        $inline = [];
+        foreach ($email->getAttachments() as $attachment) {
+            if ($attachment->getDisposition() === 'inline') {
+                $inline[] = $attachment->getFilename();
+            }
+        }
+        self::assertSame([], $inline);
     }
 
     private function renderHtml(Email $email): string
@@ -119,18 +120,5 @@ final class EmailImagesTest extends KernelTestCase
         self::getContainer()->get(BodyRendererInterface::class)->render($email);
 
         return (string) $email->getHtmlBody();
-    }
-
-    /** @return string[] */
-    private function inlineImageNames(Email $email): array
-    {
-        $names = [];
-        foreach ($email->getAttachments() as $attachment) {
-            if ($attachment->getDisposition() === 'inline') {
-                $names[] = $attachment->getFilename();
-            }
-        }
-
-        return $names;
     }
 }
