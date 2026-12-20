@@ -109,10 +109,19 @@ jobs:
 
       - name: Remove the versions no tag reaches
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # GITHUB_TOKEN deletes a package version only where the repository
+          # holds the admin role on the package, through a path GitHub still
+          # calls a public preview. A token scoped to read:packages and
+          # delete:packages does not depend on either, so it is what runs here.
+          GH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
           OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
+
+          if [ -z "${GH_TOKEN}" ]; then
+            echo '::error::PACKAGES_TOKEN is not set; nothing was pruned'
+            exit 1
+          fi
 
           # An untagged version is not spare by virtue of being untagged: a
           # multi-architecture tag is an index whose per-architecture children
