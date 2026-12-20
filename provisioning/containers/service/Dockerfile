@@ -1,6 +1,13 @@
-FROM        php:8.5.12-fpm-bookworm
+ARG         PHP_VERSION=8.5.12
 
-HEALTHCHECK CMD /bin/bash -c "pgrep php-fpm || ( test $(ps ax | \grep -E '\/dev\/null' -c) -gt 0 )"
+FROM        php:${PHP_VERSION}-fpm-bookworm AS builder
+
+COPY        ./_scripts /scripts
+
+RUN         /bin/bash -c 'source /scripts/install-builder-requirements.sh'
+
+
+FROM        php:${PHP_VERSION}-fpm-bookworm
 
 ARG         OWNER_GID
 ARG         OWNER_UID
@@ -20,6 +27,15 @@ ENV         HOST_OS=${HOST_OS}
 
 ARG         PROJECT_DIR="${PROJECT:-org.example.api}"
 
+# The socket php-fpm listens on, per service/templates/www.conf.dist. The
+# healthcheck below connects to it.
+ENV         SERVICE_SOCKET="/var/www/${PROJECT_DIR}/var/run/service.sock"
+
+# The compiled extensions and their .ini files, and nothing else the builder
+# needed to produce them.
+COPY        --from=builder /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
+COPY        --from=builder /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
+
 COPY        --chown=${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID} \
             ./_scripts \
             /scripts
@@ -32,9 +48,12 @@ COPY        --chown=${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID} \
             ./_scripts/cmd-service.sh  \
             /start.sh
 
-COPY        --from=composer:2.9 /usr/bin/composer /usr/bin/composer
-
 RUN         /bin/bash -c 'source /scripts/install-service-requirements.sh'
+
+# Connects to the socket php-fpm serves, which is what "healthy" means here.
+# Needs no shell and no process tools, so it survives the move to a base that
+# has neither.
+HEALTHCHECK CMD ["php", "-r", "exit(@stream_socket_client('unix://' . getenv('SERVICE_SOCKET'), $e, $s, 2) ? 0 : 1);"]
 
 ARG         SERVICE_UID=10001
 ARG         SERVICE_GID=101

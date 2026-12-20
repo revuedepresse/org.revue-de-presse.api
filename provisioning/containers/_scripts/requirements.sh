@@ -22,63 +22,80 @@ function add_system_user_group() {
     fi
 }
 
-function clear_package_management_system_cache() {
-    # Remove packages installed with apt except for tini
-    apt-get remove --assume-yes build-essential gcc wget
-    apt-get autoremove --assume-yes &&
-    apt-get purge --assume-yes
-    apt-get clean &&
-    rm -rf /var/lib/apt/lists/*
-}
-
-function install_system_packages() {
-    # Output is captured to a log file so the (extremely chatty) apt output
-    # doesn't dominate the build log on the happy path, but is dumped to
-    # stderr if anything fails — silent apt failures used to cascade into
-    # docker-php-ext-install errors that nobody could diagnose.
-    local logfile=/tmp/install_system_packages.log
+function apt_install() {
+    local logfile="/tmp/apt_install_${1}.log"
+    shift
 
     if ! (
       apt-get update --quiet
-      apt-get install \
-          --assume-yes \
-          --quiet \
-          apt-utils \
-          build-essential \
-          ca-certificates \
-          gcc \
-          git \
-          libcurl4-gnutls-dev \
-          libicu-dev \
-          libcurl4-gnutls-dev \
-          libfreetype-dev \
-          libicu-dev \
-          libjpeg-dev \
-          libpng-dev \
-          libwebp-dev \
-          libpq-dev \
-          libsodium-dev \
-          parallel \
-          procps \
-          tini \
-          unzip \
-          wget
+      apt-get install --assume-yes --quiet --no-install-recommends "$@"
     ) > "${logfile}" 2>&1; then
         printf '%s%s' '❌ Failed to install required system packages — apt log:' $'\n' 1>&2
         cat "${logfile}" 1>&2
         kill -s TERM "${install_requirements_pid}"
         return 1
     fi
+
+    rm -rf /var/lib/apt/lists/*
     printf '%s%s' '✅ Installed system packages successfully.' $'\n' 1>&2
 }
 
-function install_php_extensions() {
-    # ext-sodium is REQUIRED by App\Twitter\Infrastructure\Security\Authentication\CachedApiKeyUserProvider
-    # (it encrypts every cached Member payload with sodium_crypto_secretbox).
-    # Removing it from this list will make the service fail at boot.
-    # Same logfile-capture-and-dump-on-failure pattern as
-    # install_system_packages. The previous `>> /dev/null 2>&1` made
-    # production extension-install failures impossible to diagnose.
+# Builder stage only. Nothing installed here reaches a shipped image.
+function install_build_toolchain() {
+    apt_install toolchain \
+        build-essential \
+        ca-certificates \
+        gcc \
+        libicu-dev \
+        libpq-dev \
+        libsodium-dev \
+        unzip \
+        wget
+}
+
+function install_service_runtime_packages() {
+    apt_install service \
+        ca-certificates \
+        libicu72 \
+        libpq5 \
+        libsodium23 \
+        tini
+}
+
+# The app container runs composer install at deploy time, so it keeps the
+# toolbox that needs: composer itself, git for git-sourced requirements, and
+# unzip for the rest.
+function install_app_packages() {
+    apt_install app \
+        ca-certificates \
+        git \
+        libicu72 \
+        libpq5 \
+        libsodium23 \
+        unzip
+}
+
+# The official PHP base images ship gcc-12, cpp-12 and make, so a runtime
+# stage that merely declines to install a toolchain still inherits one. Both
+# shipped images drop it.
+function purge_base_build_tools() {
+    local logfile=/tmp/purge_base_build_tools.log
+
+    if ! (
+      apt-get purge --assume-yes --quiet cpp-12 gcc-12 make
+      apt-get autoremove --assume-yes --purge --quiet
+      apt-get clean
+      rm -rf /var/lib/apt/lists/*
+    ) > "${logfile}" 2>&1; then
+        printf '%s%s' '❌ Failed to purge the base image build tools — apt log:' $'\n' 1>&2
+        cat "${logfile}" 1>&2
+        kill -s TERM "${install_requirements_pid}"
+        return 1
+    fi
+    printf '%s%s' '✅ Purged the build tools the base image ships.' $'\n' 1>&2
+}
+
+function build_php_extensions() {
     local php_ext_logfile=/tmp/install_php_extensions.log
 
     # NOTE: do NOT call `docker-php-ext-enable opcache` — since PHP 8.x
@@ -90,32 +107,60 @@ function install_php_extensions() {
     if ! (
       docker-php-ext-install \
           bcmath \
-          mysqli \
           intl \
           pcntl \
-          pdo_mysql \
           pdo_pgsql \
-          sockets \
           sodium
-
-      docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp
-      docker-php-ext-install gd
     ) > "${php_ext_logfile}" 2>&1; then
         printf '%s%s' '❌ Failed to install PHP extensions — docker-php-ext-install log:' $'\n' 1>&2
         cat "${php_ext_logfile}" 1>&2
         kill -s TERM "${install_requirements_pid}"
         return 1
     fi
-    printf '%s%s' '✅ Installed PHP extensions successfully.' $'\n' 1>&2
+    printf '%s%s' '✅ Built PHP extensions successfully.' $'\n' 1>&2
+}
 
-    # Fail the image build if any required extension is missing at runtime.
-    # Catches regressions where the install above silently failed (it's
-    # piped to a log file), or where a future base image drops something.
-    #
-    # On failure we dump everything diagnostic (php -m output and exit code,
-    # conf.d directory listing, install log tail) to stderr so the build
-    # log carries enough context to debug remotely without re-running.
-    local required_extensions=(sodium pdo_pgsql intl sockets pcntl)
+# Built in the builder stage and copied only into the app image: a debugger
+# has no business in the image that serves the public.
+function build_xdebug() {
+    local xdebug_logfile=/tmp/install_xdebug.log
+
+    if (
+      # 3.5.x is the first xdebug line with PHP 8.5 support (3.4.7 was the
+      # last 3.4.x; building it against PHP 8.5 fails at the ZEND_MODULE_API
+      # check). Bump to a 3.5.x release when raising the base PHP version.
+      version=3.5.1
+      wget https://github.com/xdebug/xdebug/archive/${version}.zip \
+      --output-document /tmp/${version}.zip
+      cd /tmp || exit
+      unzip /tmp/${version}.zip
+      cd xdebug-${version} || exit
+      phpize .
+      ./configure --with-php-config="$(which php-config)"
+      make
+      make install
+    ) > "${xdebug_logfile}" 2>&1;
+    then
+        printf '%s%s' '✅ Built XDebug extension successfully.' $'\n' 1>&2
+    else
+        printf '%s%s' '⚠️ Could not build XDebug extension — build log (non-fatal, no image loads xdebug by default):' $'\n' 1>&2
+        cat "${xdebug_logfile}" 1>&2
+    fi
+}
+
+# Runs in a SHIPPED stage, never in the builder: it is the only thing that
+# proves the runtime libraries copied alongside the extension objects are the
+# ones they actually need. A missing library fails the build here instead of
+# the first request in production.
+#
+# On failure we dump everything diagnostic (php -m output and exit code,
+# conf.d directory listing) to stderr so the build log carries enough context
+# to debug remotely without re-running.
+function assert_php_extensions() {
+    # pdo_sqlite is bundled with the base rather than built here, but the test
+    # suite runs on sqlite:///:memory:, so it is a real dependency and the
+    # purge above could take it away. Asserted for that reason.
+    local required_extensions=(bcmath curl intl mbstring pcntl pdo_pgsql pdo_sqlite sodium)
     local php_modules_capture=/tmp/php-m-modules.txt
     local php_modules_exit
     php -m > "${php_modules_capture}" 2>&1
@@ -139,49 +184,65 @@ function install_php_extensions() {
             ls -la /usr/local/etc/php/conf.d/ 2>&1
             printf '\n--- /usr/local/lib/php/extensions/ ---\n'
             ls -la /usr/local/lib/php/extensions/ 2>&1
-            printf '\n--- tail -50 /tmp/install_php_extensions.log ---\n'
-            tail -50 "${php_ext_logfile}" 2>&1 || printf '(install log missing)\n'
         } 1>&2
         kill -s TERM "${install_requirements_pid}"
         return 1
     fi
-    printf '%s%s' '✅ All required PHP extensions verified at runtime.' $'\n' 1>&2
+    printf '%s%s' '✅ All required PHP extensions verified in the shipped image.' $'\n' 1>&2
+}
 
-    # xdebug — best-effort by design (the binary is built so dev images
-    # can opt in via php.ini; prod images leave it loaded-but-disabled).
-    # Still capture the log and dump on failure so a real regression
-    # (e.g. PHP ABI bump that xdebug 3.5.x doesn't yet support) is
-    # visible instead of a one-line warning.
-    local xdebug_logfile=/tmp/install_xdebug.log
+# The builder stage. Everything it installs is thrown away with the stage;
+# only the compiled extension objects are copied out.
+function install_builder_requirements() {
+    install_build_toolchain
+    build_php_extensions
 
-    if (
-      # 3.5.x is the first xdebug line with PHP 8.5 support (3.4.7 was the
-      # last 3.4.x; building it against PHP 8.5 fails at the ZEND_MODULE_API
-      # check). Bump to a 3.5.x release when raising the base PHP version.
-      version=3.5.1
-      wget https://github.com/xdebug/xdebug/archive/${version}.zip \
-      --output-document /tmp/${version}.zip
-      cd /tmp || exit
-      unzip /tmp/${version}.zip
-      cd xdebug-${version} || exit
-      phpize .
-      ./configure --with-php-config="$(which php-config)"
-      make
-      make install
-    ) > "${xdebug_logfile}" 2>&1;
-    then
-        printf '%s%s' '✅ Installed XDebug extension successfully.' $'\n' 1>&2
-    else
-        printf '%s%s' '⚠️ Could not install XDebug extension — xdebug build log (non-fatal, prod images do not load xdebug by default):' $'\n' 1>&2
-        cat "${xdebug_logfile}" 1>&2
+    # Only when the stage is building for the app image. Left out, xdebug.so
+    # would sit in the same extension directory the service image copies.
+    if [ "${BUILD_XDEBUG:-0}" = '1' ]; then
+        build_xdebug
     fi
 }
 
-function install_service_requirements() {
+# The image that serves the public. No compiler, no headers, no composer, no
+# git, no debugger.
+function install_service_image_requirements() {
     add_system_user_group
-    install_system_packages
-    install_php_extensions
-    clear_package_management_system_cache
+    install_service_runtime_packages
+    purge_base_build_tools
+    assert_php_extensions
+
+    # Docker Desktop on macOS bind-mounts /start.sh through gRPC-FUSE /
+    # virtiofs; chown/chmod against it either no-op or surface confusing
+    # errors. Skip when the host is Darwin and trust the COPY --chown=…
+    # already performed in the Dockerfile.
+    if [ -e /start.sh ] && [ "${HOST_OS:-}" != "Darwin" ];
+    then
+
+          chown \
+              --verbose \
+              "${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID}" \
+              /start.sh
+
+          chmod \
+              --verbose \
+              ug+x \
+              /start.sh
+
+    fi
+
+    mkdir \
+        --verbose \
+        --parents \
+        "/var/www/${PROJECT}"
+}
+
+# The image the deploy runs composer in, so it keeps composer, git and unzip.
+function install_app_image_requirements() {
+    add_system_user_group
+    install_app_packages
+    purge_base_build_tools
+    assert_php_extensions
 
     # Docker Desktop on macOS bind-mounts /start.sh through gRPC-FUSE /
     # virtiofs; chown/chmod against it either no-op or surface confusing
