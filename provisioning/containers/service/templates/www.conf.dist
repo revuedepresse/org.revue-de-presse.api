@@ -15,7 +15,6 @@ listen                                  = /var/www/__SERVICE__/var/run/service.s
 
 listen.group                            = __GID__
 listen.mode                             = 0660
-listen.owner                            = __SERVICE_UID__
 
 php_admin_flag[display_errors]          = off
 php_admin_flag[display_startup_errors]  = off

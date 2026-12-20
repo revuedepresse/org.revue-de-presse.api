@@ -1,0 +1,82 @@
+# The service image on a Docker Hardened Image base. The runtime has no shell,
+# no package manager and no compiler, so every RUN happens in the builder and
+# the final stage is nothing but COPY.
+#
+# Not yet wired into the deploy: the deploy host builds the images itself and
+# has no credential for dhi.io, so pointing docker-compose at this file before
+# that login exists would fail the build at FROM.
+
+ARG         DHI_PHP=8.5
+
+# Pinned by digest, not by tag, so a deploy builds the same image today and in
+# a month. The tags these came from move as the base is rebuilt for CVEs; the
+# mirror preserves the digest, because a manifest is content addressed, so the
+# same pin resolves upstream and in the mirror.
+#
+#   dhi.io/php:8.5-dev  as of 2026-12-20
+ARG         DHI_DEV_DIGEST=sha256:fe84661f4d5cbbf82870e0128d472d2b8536d621aef34cfbb6beb24f8e9d1e4d
+#   dhi.io/php:8.5-fpm  as of 2026-12-20
+ARG         DHI_FPM_DIGEST=sha256:ad01f9d5c8c2af9dec7a8aac5f81f35dc47ea2aa8ad3ced90da5f3b387a24456
+
+# Where the hardened base is pulled from. The deploy host has no credential for
+# dhi.io, so its builds take the same images from the registry it is already
+# trusted with, mirrored there daily by .github/workflows/mirror-hardened-base.yml.
+ARG         DHI_REGISTRY=ghcr.io/revuedepresse
+
+FROM        ${DHI_REGISTRY}/php@${DHI_DEV_DIGEST} AS builder
+
+# Re-declared inside the stage: an ARG from before the first FROM reaches the
+# FROM lines only, not the stage body.
+ARG         DHI_PHP
+
+# bcmath, pcntl and pdo_pgsql are the three the hardened base does not bundle;
+# composer.json declares the first two and the database is PostgreSQL. They are
+# core extensions, built from the PHP source the dev variant ships, because this
+# base carries none of the Docker official images' helper scripts.
+RUN         --mount=type=cache,target=/var/cache/apt,sharing=locked \
+            --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+            set -eux; \
+            apt-get update --quiet; \
+            apt-get install --assume-yes --quiet --no-install-recommends libpq-dev; \
+            ext_dir="$(php -r 'echo ini_get("extension_dir");')"; \
+            for ext in bcmath pcntl pdo_pgsql; do \
+                cd "/usr/src/php-${DHI_PHP}/ext/${ext}"; \
+                phpize; \
+                ./configure; \
+                make -j"$(nproc)"; \
+                make install; \
+            done; \
+            mkdir -p /staging/ext /staging/ini /staging/lib; \
+            for ext in bcmath pcntl pdo_pgsql; do \
+                cp "${ext_dir}/${ext}.so" /staging/ext/; \
+                printf 'extension=%s.so\n' "${ext}" > "/staging/ini/20-${ext}.ini"; \
+            done; \
+            cp -L /usr/lib/*/libpq.so.5 /staging/lib/libpq.so.5
+
+
+FROM        ${DHI_REGISTRY}/php@${DHI_FPM_DIGEST}
+
+ARG         DHI_PHP
+ARG         PROJECT
+ARG         PROJECT_DIR="${PROJECT:-org.example.api}"
+
+# The ABI directory the extensions were compiled for. Both stages come from one
+# base, so it matches; a mismatch shows up as a missing extension when php -m
+# is run against the built image, which is how this image is checked.
+ARG         PHP_ABI=no-debug-non-zts-20250925
+
+COPY        --from=builder /staging/ext/ /usr/lib/php/extensions/${PHP_ABI}/
+COPY        --from=builder /staging/ini/ /etc/php-${DHI_PHP}/conf.d/
+
+# pdo_pgsql links against libpq, which the runtime does not carry.
+COPY        --from=builder /staging/lib/libpq.so.5 /usr/lib/libpq.so.5
+
+ENV         SERVICE_SOCKET="/var/www/${PROJECT_DIR}/var/run/service.sock"
+
+HEALTHCHECK CMD ["/opt/php-8.5/bin/php", "-r", "exit(@stream_socket_client('unix://' . getenv('SERVICE_SOCKET'), $e, $s, 2) ? 0 : 1);"]
+
+# The base already runs unprivileged as 65532. Stated so a reader does not have
+# to know that, and so a change to it is visible in the diff.
+USER        65532
+
+WORKDIR     "/var/www/${PROJECT_DIR}"

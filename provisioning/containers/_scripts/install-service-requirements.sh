@@ -3,6 +3,6 @@ set -Eeuo pipefail
 
 source '/scripts/requirements.sh'
 
-install_service_requirements
+install_service_image_requirements
 
 set -Eeuo pipefail
