@@ -24,13 +24,13 @@ final class SubscribeControllerTest extends WebTestCase
     public function test_valid_email_creates_pending_row_and_sends_confirmation(): void
     {
         $client = $this->client();
-        $this->subscribe($client, 'alice@example.com');
+        $this->subscribe($client, 'alice@revue-de-presse.org');
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'boîte de réception');
         self::assertEmailCount(1);
 
-        $sub = $this->find('alice@example.com');
+        $sub = $this->find('alice@revue-de-presse.org');
         self::assertNotNull($sub);
         self::assertSame(SubscriberStatus::Pending, $sub->status());
         self::assertSame('public-form', $sub->enrolledBy());
@@ -39,12 +39,12 @@ final class SubscribeControllerTest extends WebTestCase
     public function test_filled_honeypot_is_silently_ignored(): void
     {
         $client = $this->client();
-        $this->subscribe($client, 'bot@example.com', website: 'https://spam.example');
+        $this->subscribe($client, 'bot@revue-de-presse.org', website: 'https://spam.example');
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'boîte de réception');
         self::assertEmailCount(0);
-        self::assertNull($this->find('bot@example.com'));
+        self::assertNull($this->find('bot@revue-de-presse.org'));
     }
 
     public function test_invalid_email_is_rejected(): void
@@ -57,6 +57,17 @@ final class SubscribeControllerTest extends WebTestCase
         self::assertEmailCount(0);
     }
 
+    public function test_address_that_can_never_receive_mail_is_rejected(): void
+    {
+        $client = $this->client();
+        $this->subscribe($client, 'test@example.org');
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('body', 'adresse');
+        self::assertEmailCount(0);
+        self::assertNull($this->find('test@example.org'));
+    }
+
     public function test_active_subscriber_gets_same_page_and_no_email(): void
     {
         $client = $this->client();
@@ -64,7 +75,7 @@ final class SubscribeControllerTest extends WebTestCase
         $confirm = OpaqueToken::fromRawBytes(random_bytes(32));
         $sub = Subscriber::enrol(
             new Ulid(),
-            EmailAddress::fromString('alice@example.com'),
+            EmailAddress::fromString('alice@revue-de-presse.org'),
             $confirm,
             new \DateTimeImmutable('+7 days'),
             OpaqueToken::fromRawBytes(random_bytes(32)),
@@ -74,7 +85,7 @@ final class SubscribeControllerTest extends WebTestCase
         $sub->confirm($confirm, new \DateTimeImmutable());
         $repo->save($sub);
 
-        $this->subscribe($client, 'alice@example.com');
+        $this->subscribe($client, 'alice@revue-de-presse.org');
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'boîte de réception');
@@ -92,11 +103,11 @@ final class SubscribeControllerTest extends WebTestCase
         ));
 
         for ($i = 0; $i < 3; $i++) {
-            $this->subscribe($client, 'alice@example.com');
+            $this->subscribe($client, 'alice@revue-de-presse.org');
             self::assertEmailCount(1);
         }
 
-        $this->subscribe($client, 'alice@example.com');
+        $this->subscribe($client, 'alice@revue-de-presse.org');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'boîte de réception');
         self::assertEmailCount(0);
@@ -105,62 +116,62 @@ final class SubscribeControllerTest extends WebTestCase
     public function test_the_edition_field_picks_the_newsletter(): void
     {
         $client = $this->client();
-        $this->subscribe($client, 'alice@example.com', edition: 'coop-medias');
+        $this->subscribe($client, 'alice@revue-de-presse.org', edition: 'coop-medias');
 
         self::assertResponseIsSuccessful();
         self::assertEmailCount(1);
         self::assertEmailTextBodyContains(self::getMailerMessage(), "Vous avez demandé à recevoir chaque matin notre lettre d'information dédiée à Coop-médias (coop-medias.org).");
-        self::assertNull($this->find('alice@example.com'));
-        self::assertSame(Edition::CoopMedias, $this->find('alice@example.com', Edition::CoopMedias)?->edition());
+        self::assertNull($this->find('alice@revue-de-presse.org'));
+        self::assertSame(Edition::CoopMedias, $this->find('alice@revue-de-presse.org', Edition::CoopMedias)?->edition());
     }
 
     public function test_a_plus_address_is_accepted(): void
     {
         $client = $this->client();
-        $this->subscribe($client, 'alice+news@example.com', edition: 'both');
+        $this->subscribe($client, 'alice+news@revue-de-presse.org', edition: 'both');
 
         self::assertResponseIsSuccessful();
         self::assertEmailCount(1);
         $email = self::getMailerMessage();
         self::assertInstanceOf(Email::class, $email);
-        self::assertSame('alice+news@example.com', $email->getTo()[0]->getAddress());
+        self::assertSame('alice+news@revue-de-presse.org', $email->getTo()[0]->getAddress());
     }
 
     public function test_both_letters_take_one_confirmation_mail(): void
     {
         $client = $this->client();
-        $this->subscribe($client, 'alice@example.com', edition: 'both');
+        $this->subscribe($client, 'alice@revue-de-presse.org', edition: 'both');
 
         self::assertResponseIsSuccessful();
         self::assertEmailCount(1);
-        self::assertSame(Edition::FrenchMedia, $this->find('alice@example.com')?->edition());
-        self::assertSame(Edition::CoopMedias, $this->find('alice@example.com', Edition::CoopMedias)?->edition());
+        self::assertSame(Edition::FrenchMedia, $this->find('alice@revue-de-presse.org')?->edition());
+        self::assertSame(Edition::CoopMedias, $this->find('alice@revue-de-presse.org', Edition::CoopMedias)?->edition());
     }
 
     public function test_the_combined_letter_is_one_subscription(): void
     {
         $client = $this->client();
-        $this->subscribe($client, 'alice@example.com', edition: 'fr-coop-medias');
+        $this->subscribe($client, 'alice@revue-de-presse.org', edition: 'fr-coop-medias');
 
         self::assertResponseIsSuccessful();
         self::assertEmailCount(1);
         self::assertEmailTextBodyContains(self::getMailerMessage(), "la lettre d'information des médias français et de Coop-médias");
-        self::assertSame(Edition::FrenchAndCoopMedias, $this->find('alice@example.com', Edition::FrenchAndCoopMedias)?->edition());
-        self::assertNull($this->find('alice@example.com'));
-        self::assertNull($this->find('alice@example.com', Edition::CoopMedias));
+        self::assertSame(Edition::FrenchAndCoopMedias, $this->find('alice@revue-de-presse.org', Edition::FrenchAndCoopMedias)?->edition());
+        self::assertNull($this->find('alice@revue-de-presse.org'));
+        self::assertNull($this->find('alice@revue-de-presse.org', Edition::CoopMedias));
     }
 
     public function test_unknown_edition_is_rejected(): void
     {
         $client = $this->client();
-        $this->subscribe($client, 'alice@example.com', edition: '../etc');
+        $this->subscribe($client, 'alice@revue-de-presse.org', edition: '../etc');
 
         self::assertResponseStatusCodeSame(422);
         // The address is fine: the page must not say otherwise.
         self::assertSelectorTextContains('body', "Cette lettre n'est pas disponible");
         self::assertSelectorTextNotContains('body', 'ne semble pas valide');
         self::assertEmailCount(0);
-        self::assertNull($this->find('alice@example.com'));
+        self::assertNull($this->find('alice@revue-de-presse.org'));
     }
 
     public function test_get_redirects_to_the_signup_page(): void

@@ -31,11 +31,11 @@ final class SubscriptionConfirmationLoopTest extends WebTestCase
         $client = $this->client();
 
         // 1. Two visitors sign up from the website form.
-        $aliceConfirmUrl = $this->signUpAndReadConfirmationLink($client, 'alice@example.com');
-        $this->signUpAndReadConfirmationLink($client, 'bob@example.com');
+        $aliceConfirmUrl = $this->signUpAndReadConfirmationLink($client, 'alice@revue-de-presse.org');
+        $this->signUpAndReadConfirmationLink($client, 'bob@revue-de-presse.org');
 
-        self::assertSame(SubscriberStatus::Pending, $this->find('alice@example.com')->status());
-        self::assertSame(SubscriberStatus::Pending, $this->find('bob@example.com')->status());
+        self::assertSame(SubscriberStatus::Pending, $this->find('alice@revue-de-presse.org')->status());
+        self::assertSame(SubscriberStatus::Pending, $this->find('bob@revue-de-presse.org')->status());
 
         // 2. Before anyone confirms, the daily send reaches nobody.
         self::assertStringContainsString('0 sent, 0 failed, 0 skipped (already sent), 0 considered', $this->sendDaily($client));
@@ -44,13 +44,13 @@ final class SubscriptionConfirmationLoopTest extends WebTestCase
         $client->request('GET', parse_url($aliceConfirmUrl, PHP_URL_PATH));
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'adresse e-mail est confirmée');
-        self::assertSame(SubscriberStatus::Active, $this->find('alice@example.com')->status());
-        self::assertSame(SubscriberStatus::Pending, $this->find('bob@example.com')->status());
+        self::assertSame(SubscriberStatus::Active, $this->find('alice@revue-de-presse.org')->status());
+        self::assertSame(SubscriberStatus::Pending, $this->find('bob@revue-de-presse.org')->status());
 
         // Clicking the same link again is harmless.
         $client->request('GET', parse_url($aliceConfirmUrl, PHP_URL_PATH));
         self::assertResponseIsSuccessful();
-        self::assertSame(SubscriberStatus::Active, $this->find('alice@example.com')->status());
+        self::assertSame(SubscriberStatus::Active, $this->find('alice@revue-de-presse.org')->status());
 
         // 4. The daily send now reaches Alice only.
         self::assertStringContainsString('1 sent, 0 failed, 0 skipped (already sent), 1 considered', $this->sendDaily($client));
@@ -64,13 +64,13 @@ final class SubscriptionConfirmationLoopTest extends WebTestCase
         $client = $this->client();
 
         // Alice signs up to both newsletters, and only confirms Coop-médias.
-        $this->signUpAndReadConfirmationLink($client, 'alice@example.com');
-        $coopConfirmUrl = $this->signUpAndReadConfirmationLink($client, 'alice@example.com', Edition::CoopMedias);
+        $this->signUpAndReadConfirmationLink($client, 'alice@revue-de-presse.org');
+        $coopConfirmUrl = $this->signUpAndReadConfirmationLink($client, 'alice@revue-de-presse.org', Edition::CoopMedias);
 
         $client->request('GET', parse_url($coopConfirmUrl, PHP_URL_PATH));
         self::assertResponseIsSuccessful();
-        self::assertSame(SubscriberStatus::Pending, $this->find('alice@example.com')->status());
-        self::assertSame(SubscriberStatus::Active, $this->find('alice@example.com', Edition::CoopMedias)->status());
+        self::assertSame(SubscriberStatus::Pending, $this->find('alice@revue-de-presse.org')->status());
+        self::assertSame(SubscriberStatus::Active, $this->find('alice@revue-de-presse.org', Edition::CoopMedias)->status());
 
         $display = $this->sendDaily($client);
         self::assertStringContainsString('fr: 0 sent, 0 failed, 0 skipped (already sent), 0 considered', $display);
@@ -82,7 +82,7 @@ final class SubscriptionConfirmationLoopTest extends WebTestCase
     {
         $client = $this->client();
 
-        $client->request('POST', '/newsletter/subscribe', ['email' => 'alice@example.com', 'website' => '', 'edition' => 'both']);
+        $client->request('POST', '/newsletter/subscribe', ['email' => 'alice@revue-de-presse.org', 'website' => '', 'edition' => 'both']);
         self::assertResponseIsSuccessful();
         self::assertEmailCount(1);
         $email = self::getMailerMessage();
@@ -95,9 +95,9 @@ final class SubscriptionConfirmationLoopTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'adresse e-mail est confirmée');
 
-        self::assertSame(SubscriberStatus::Active, $this->find('alice@example.com')->status());
-        self::assertSame(SubscriberStatus::Active, $this->find('alice@example.com', Edition::CoopMedias)->status());
-        self::assertFalse($this->find('alice@example.com')->unsubToken()->equals($this->find('alice@example.com', Edition::CoopMedias)->unsubToken()));
+        self::assertSame(SubscriberStatus::Active, $this->find('alice@revue-de-presse.org')->status());
+        self::assertSame(SubscriberStatus::Active, $this->find('alice@revue-de-presse.org', Edition::CoopMedias)->status());
+        self::assertFalse($this->find('alice@revue-de-presse.org')->unsubToken()->equals($this->find('alice@revue-de-presse.org', Edition::CoopMedias)->unsubToken()));
 
         // Two letters a day, each with its own unsubscribe link.
         $display = $this->sendDaily($client);
@@ -108,7 +108,7 @@ final class SubscriptionConfirmationLoopTest extends WebTestCase
     public function test_tampered_confirmation_link_does_not_activate(): void
     {
         $client = $this->client();
-        $url = $this->signUpAndReadConfirmationLink($client, 'alice@example.com');
+        $url = $this->signUpAndReadConfirmationLink($client, 'alice@revue-de-presse.org');
 
         $path = (string) parse_url($url, PHP_URL_PATH);
         $tampered = substr($path, 0, -1) . (str_ends_with($path, 'A') ? 'B' : 'A');
@@ -116,7 +116,7 @@ final class SubscriptionConfirmationLoopTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'plus valide');
-        self::assertSame(SubscriberStatus::Pending, $this->find('alice@example.com')->status());
+        self::assertSame(SubscriberStatus::Pending, $this->find('alice@revue-de-presse.org')->status());
     }
 
     private function signUpAndReadConfirmationLink(KernelBrowser $client, string $address, Edition $edition = Edition::FrenchMedia): string
