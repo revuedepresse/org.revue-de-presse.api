@@ -1,4 +1,3 @@
-datadog.appsec.enabled      = true
 date.timezone               = 'UTC';
 display_errors              = off
 display_startup_errors      = off
