@@ -1,7 +1,3 @@
-{# The two metric icons ride with the message rather than being inlined as
-   data: URIs, which Gmail and Outlook refuse. They are attached once by the
-   letter that includes this card — calling email.image() here would attach a
-   copy per card — and reach this template through the including context. #}
 {# Receives: { rank, screen_name, avatar_url, text, date_fr, reposts, likes, url } #}
 <table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0">
   <tr>
@@ -17,8 +13,8 @@
       {% if highlight.text %}<div class="text">{{ highlight.text|nl2br }}</div>{% endif %}
       <div class="meta">
         {% if highlight.url %}<a href="{{ highlight.url }}" style="color:#657786;text-decoration:underline">{{ highlight.date_fr }}</a>{% else %}<span style="color:#657786">{{ highlight.date_fr }}</span>{% endif %}
-        &nbsp;·&nbsp; <span class="vanity-retweets"><img src="{{ icon_reposts|default('') }}" width="14" height="14" alt="" style="vertical-align:middle;border:0;margin-right:2px"> {{ highlight.reposts }}</span>
-        &nbsp; <span class="vanity-likes"><img src="{{ icon_likes|default('') }}" width="14" height="14" alt="" style="vertical-align:middle;border:0;margin-right:2px"> {{ highlight.likes }}</span>
+        &nbsp;·&nbsp; <span class="vanity-retweets"><img src="{{ newsletter_base_url|trim('/', 'right') ~ '/metric-reposts.png' }}" width="14" height="14" alt="" style="vertical-align:middle;border:0;margin-right:2px"> {{ highlight.reposts }}</span>
+        &nbsp; <span class="vanity-likes"><img src="{{ newsletter_base_url|trim('/', 'right') ~ '/metric-likes.png' }}" width="14" height="14" alt="" style="vertical-align:middle;border:0;margin-right:2px"> {{ highlight.likes }}</span>
       </div>
     </td>
   </tr>

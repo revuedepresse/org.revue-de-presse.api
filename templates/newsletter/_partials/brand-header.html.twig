@@ -1,11 +1,4 @@
-{# The logo rides with the message rather than being linked or inlined as a
-   data: URI: Gmail and Outlook both refuse data: URIs in an image, which is
-   what made this logo render broken in a subscriber's inbox. `email.image()`
-   attaches the file and hands back the cid: that points at it.
-
-   The same partial heads the confirmation pages, which are served rather than
-   sent and have no `email` to attach to; there the logo comes from the site. #}
-{% set brand_logo = email is defined ? email.image('@email_assets/brand-logo.png') : '/revue-de-presse.png' %}
+{% set brand_logo = newsletter_base_url|trim('/', 'right') ~ '/brand-logo.png' %}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0">
   <tr>
     <td style="padding-right:12px;vertical-align:middle">

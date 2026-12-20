@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Tests\Newsletter\Infrastructure\Mailer;
 
 use App\Newsletter\Domain\Service\DailyReportRenderer;
+use App\Newsletter\Infrastructure\Config\NewsletterConfig;
 use App\Newsletter\Infrastructure\Http\Dev\PreviewFixtures;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -11,14 +12,17 @@ use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\BodyRendererInterface;
 use Symfony\Component\Mime\Email;
 
-/**
- * Gmail and Outlook refuse a `data:` URI in an image: a logo inlined that way
- * reaches the inbox as a broken image. Every image a letter carries has to be
- * attached to the message and referenced by its cid.
- */
 final class EmailImagesTest extends KernelTestCase
 {
-    public function test_confirmation_email_attaches_its_logo(): void
+    private function assetUrl(string $file): string
+    {
+        self::bootKernel();
+        $base = self::getContainer()->get(NewsletterConfig::class)->baseUrl;
+
+        return rtrim($base, '/') . '/' . $file;
+    }
+
+    public function test_confirmation_email_links_its_logo(): void
     {
         $email = (new TemplatedEmail())
             ->from(new Address('letters@revue-de-presse.org', 'Revue de presse'))
@@ -34,12 +38,14 @@ final class EmailImagesTest extends KernelTestCase
 
         $html = $this->renderHtml($email);
 
-        self::assertStringNotContainsString('data:image', $html);
-        self::assertMatchesRegularExpression('/<img src="cid:[^"]+"/', $html);
-        self::assertSame(['brand-logo.png'], $this->inlineImageNames($email));
+        self::assertStringContainsString(
+            sprintf('<img src="%s"', $this->assetUrl('brand-logo.png')),
+            $html,
+        );
+        self::assertNoImageTravelsWithTheMessage($email, $html);
     }
 
-    public function test_daily_letter_attaches_its_logo_and_metric_icons(): void
+    public function test_daily_letter_links_its_logo_and_metric_icons(): void
     {
         self::bootKernel();
         $renderer = self::getContainer()->get(DailyReportRenderer::class);
@@ -53,39 +59,54 @@ final class EmailImagesTest extends KernelTestCase
 
         $html = $this->renderHtml($email);
 
-        self::assertStringNotContainsString('data:image', $html);
-
-        // Three cards, and still one part per image: attaching inside the card
-        // would put a copy of each icon in the message for every highlight.
-        $attached = $this->inlineImageNames($email);
-        sort($attached);
-        self::assertSame(['brand-logo.png', 'metric-likes.png', 'metric-reposts.png'], $attached);
-
-        // Each attached part is pointed at from the body, so none travels for
-        // nothing. The cid is generated, not the file name, so the parts
-        // themselves say what to look for.
-        foreach ($email->getAttachments() as $attachment) {
-            if ($attachment->getDisposition() !== 'inline') {
-                continue;
-            }
+        foreach (['brand-logo.png', 'metric-reposts.png', 'metric-likes.png'] as $file) {
             self::assertStringContainsString(
-                sprintf('cid:%s', $attachment->getContentId()),
+                sprintf('<img src="%s"', $this->assetUrl($file)),
                 $html,
             );
         }
+        self::assertNoImageTravelsWithTheMessage($email, $html);
     }
 
-    /**
-     * The page the same partial heads is served rather than sent, and has no
-     * message to attach to: there the logo comes from the site.
-     */
-    public function test_confirmation_page_keeps_a_linked_logo(): void
+    public function test_daily_letter_leaves_no_image_source_empty(): void
+    {
+        self::bootKernel();
+        $renderer = self::getContainer()->get(DailyReportRenderer::class);
+        $date = new \DateTimeImmutable('2026-11-14');
+
+        $html = $this->renderHtml($renderer->render(
+            PreviewFixtures::sampleSubscriber(),
+            PreviewFixtures::highlights(3, $date),
+            $date,
+        ));
+
+        self::assertStringNotContainsString('<img src=""', $html);
+    }
+
+    public function test_confirmation_page_links_the_same_logo(): void
     {
         self::bootKernel();
         $html = self::getContainer()->get('twig')->render('newsletter/confirmed.html.twig');
 
         self::assertStringNotContainsString('data:image', $html);
-        self::assertStringContainsString('src="/revue-de-presse.png"', $html);
+        self::assertStringContainsString(
+            sprintf('<img src="%s"', $this->assetUrl('brand-logo.png')),
+            $html,
+        );
+    }
+
+    private static function assertNoImageTravelsWithTheMessage(Email $email, string $html): void
+    {
+        self::assertStringNotContainsString('data:image', $html);
+        self::assertStringNotContainsString('cid:', $html);
+
+        $inline = [];
+        foreach ($email->getAttachments() as $attachment) {
+            if ($attachment->getDisposition() === 'inline') {
+                $inline[] = $attachment->getFilename();
+            }
+        }
+        self::assertSame([], $inline);
     }
 
     private function renderHtml(Email $email): string
@@ -94,18 +115,5 @@ final class EmailImagesTest extends KernelTestCase
         self::getContainer()->get(BodyRendererInterface::class)->render($email);
 
         return (string) $email->getHtmlBody();
-    }
-
-    /** @return string[] */
-    private function inlineImageNames(Email $email): array
-    {
-        $names = [];
-        foreach ($email->getAttachments() as $attachment) {
-            if ($attachment->getDisposition() === 'inline') {
-                $names[] = $attachment->getFilename();
-            }
-        }
-
-        return $names;
     }
 }
