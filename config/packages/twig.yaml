@@ -6,6 +6,9 @@ twig:
         '%kernel.project_dir%/assets/email': email_assets
     globals:
         newsletter_signup_url: '%env(NEWSLETTER_SIGNUP_URL)%'
+        # The brand header needs it on the served pages too, which have no
+        # email and no newsletter config in their context.
+        newsletter_base_url: '%env(NEWSLETTER_BASE_URL)%'
 
 when@test:
     twig:
