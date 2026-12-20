@@ -2,8 +2,6 @@ twig:
     file_name_pattern: '*.twig'
     globals:
         newsletter_signup_url: '%env(NEWSLETTER_SIGNUP_URL)%'
-        # The brand header needs it on the served pages too, which have no
-        # email and no newsletter config in their context.
         newsletter_base_url: '%env(NEWSLETTER_BASE_URL)%'
 
 when@test:

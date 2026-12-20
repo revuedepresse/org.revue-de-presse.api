@@ -12,11 +12,6 @@ use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\BodyRendererInterface;
 use Symfony\Component\Mime\Email;
 
-/**
- * Every image a letter shows is linked off the configured base. Neither a
- * `data:` URI nor a `cid:` part reaches a subscriber: the first is refused by
- * Gmail and Outlook, the second is gated behind "load embedded images".
- */
 final class EmailImagesTest extends KernelTestCase
 {
     private function assetUrl(string $file): string

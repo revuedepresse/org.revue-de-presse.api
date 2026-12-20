@@ -1,8 +1,3 @@
-{# Linked, never inlined: Gmail and Outlook refuse a data: URI in an image.
-   Absolute, because the same partial heads the letters as well as the pages.
-   Served from here rather than from the site, whose images carry a
-   same-site Cross-Origin-Resource-Policy that a mail client will not embed.
-   The file is 116px for a 58px slot, so it stays sharp on a dense screen. #}
 {% set brand_logo = newsletter_base_url|trim('/', 'right') ~ '/brand-logo.png' %}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0">
   <tr>
