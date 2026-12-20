@@ -44,10 +44,6 @@ COPY        --chown=${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID} \
             ./service/templates \
             /templates
 
-COPY        --chown=${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID} \
-            ./_scripts/cmd-service.sh  \
-            /start.sh
-
 RUN         /bin/bash -c 'source /scripts/install-service-requirements.sh'
 
 # Connects to the socket php-fpm serves, which is what "healthy" means here.
@@ -64,6 +60,8 @@ VOLUME      ["/scripts", "/var/www/shared", "/var/www/${PROJECT_DIR}"]
 
 WORKDIR     "/var/www/${PROJECT_DIR}"
 
-ENTRYPOINT  ["/usr/bin/tini", "--"]
-
-CMD         ["/start.sh"]
+# php-fpm's master process reaps its own children and handles SIGTERM, which
+# is why the official image runs it as PID 1 too. Exec form, so the run path
+# needs no shell: a bash start script whose only job was `php -i` before
+# exec'ing php-fpm proved nothing a failing php-fpm would not report itself.
+CMD         ["/usr/local/sbin/php-fpm", "--nodaemonize"]

@@ -58,8 +58,7 @@ function install_service_runtime_packages() {
         ca-certificates \
         libicu72 \
         libpq5 \
-        libsodium23 \
-        tini
+        libsodium23
 }
 
 # The app container runs composer install at deploy time, so it keeps the
