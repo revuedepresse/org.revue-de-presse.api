@@ -44,4 +44,47 @@ final class EmailAddressTest extends TestCase
         $email = EmailAddress::fromString('alice@example.com');
         self::assertSame('alice@example.com', $email->unmask());
     }
+
+    public function test_knows_which_domains_can_never_receive_mail(): void
+    {
+        // Reserved by RFC 2606 and RFC 6761; example.com/.net/.org also
+        // publish a null MX (RFC 7505).
+        $reserved = [
+            'test@example.com',
+            'test@example.net',
+            'test@example.org',
+            'someone@mail.example.org',
+            'someone@anything.test',
+            'someone@anything.invalid',
+            'someone@anything.example',
+            'someone@host.localhost',
+        ];
+
+        foreach ($reserved as $address) {
+            self::assertTrue(
+                EmailAddress::fromString($address)->hasReservedDomain(),
+                sprintf('%s should be recognised as undeliverable', $address),
+            );
+        }
+    }
+
+    public function test_leaves_deliverable_domains_alone(): void
+    {
+        $deliverable = [
+            'alice@revue-de-presse.org',
+            'alice@gmail.com',
+            'alice@example.company',
+            'alice@myexample.com',
+            'alice@example.com.chosen-by-an-attacker.net',
+            'alice@testing.fr',
+            'alice@localhost.fr',
+        ];
+
+        foreach ($deliverable as $address) {
+            self::assertFalse(
+                EmailAddress::fromString($address)->hasReservedDomain(),
+                sprintf('%s should be treated as a real address', $address),
+            );
+        }
+    }
 }

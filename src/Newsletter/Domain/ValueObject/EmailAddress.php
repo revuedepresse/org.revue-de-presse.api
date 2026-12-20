@@ -5,6 +5,20 @@ namespace App\Newsletter\Domain\ValueObject;
 
 final class EmailAddress
 {
+    /**
+     * Reserved for documentation and testing by RFC 2606 and RFC 6761;
+     * example.com/.net/.org also publish a null MX (RFC 7505).
+     */
+    private const RESERVED_DOMAINS = [
+        'example.com',
+        'example.net',
+        'example.org',
+        'example',
+        'invalid',
+        'localhost',
+        'test',
+    ];
+
     private function __construct(private readonly string $normalised)
     {
     }
@@ -27,6 +41,20 @@ final class EmailAddress
     public function unmask(): string
     {
         return $this->normalised;
+    }
+
+    /** Whether no mailbox can exist behind this address's domain. */
+    public function hasReservedDomain(): bool
+    {
+        [, $domain] = explode('@', $this->normalised, 2);
+
+        foreach (self::RESERVED_DOMAINS as $reserved) {
+            if ($domain === $reserved || str_ends_with($domain, '.' . $reserved)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function hash(): string

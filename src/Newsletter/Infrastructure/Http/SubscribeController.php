@@ -68,6 +68,10 @@ final class SubscribeController extends AbstractController
             return $this->renderResponse('newsletter/subscribe-invalid.html.twig', 422);
         }
 
+        if ($email->hasReservedDomain()) {
+            return $this->renderResponse('newsletter/subscribe-invalid.html.twig', 422);
+        }
+
         // Caps confirmation mails per address so the form cannot be used to
         // flood someone else's inbox from many IPs.
         if (!$newsletterSubscribeEmailLimiter->create($email->hash())->consume()->isAccepted()) {
