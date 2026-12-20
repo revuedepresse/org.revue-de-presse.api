@@ -355,6 +355,16 @@ function install_app_requirements() {
     chmod -R ug+rx  /scripts
     chmod -R  u+w   /scripts
 
+    # The socket php-fpm will create has to be reachable by the proxy, which
+    # finds it by group. fpm sets the group itself, but only to one it belongs
+    # to, and it cannot set the owner at all unless it already is that owner —
+    # so the directory carries the group instead, with setgid, and the socket
+    # inherits it whoever fpm runs as.
+    \mkdir --parents "${project_dir}/var/run"
+    \chown "${service_uid}:${PROJECT_OWNER_GID}" "${project_dir}/var/run"
+    \chmod 2770 "${project_dir}/var/run"
+    printf '%s.%s' 'Successfully prepared the socket directory' $'\n'
+
     if [ ! -e '/templates/www.conf.dist' ];
     then
         echo 'Missing configuration file.'
