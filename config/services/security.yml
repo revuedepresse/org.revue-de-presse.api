@@ -70,6 +70,30 @@ services:
 
     App\NewsReview\Infrastructure\Console\RebuildEndOfDayCommand: ~
 
+    # Ranks the day still running, from the same like and repost times.
+    App\NewsReview\Infrastructure\Console\RankCurrentDayCommand: ~
+
+    # The homepage, served strictly from what was precomputed.
+    App\NewsReview\Infrastructure\Cache\RedisHomepageStore:
+        arguments:
+            $redis:  '@App\Infrastructure\Cache\RedisCache'
+            $logger: '@logger'
+
+    App\NewsReview\Infrastructure\ApiPlatform\State\HomepageCollectionProvider:
+        arguments:
+            $store:          '@App\NewsReview\Domain\Homepage\HomepageStore'
+            $requestStack:   '@request_stack'
+            $defaultRanking: '%env(HIGHLIGHTS_DEFAULT_RANKING)%'
+        tags:
+            - { name: 'api_platform.state_provider' }
+
+    App\NewsReview\Infrastructure\Console\WarmHomepageCommand:
+        arguments:
+            $reader:     '@App\NewsReview\Domain\Snapshot\SnapshotReader'
+            $filters:    '@App\NewsReview\Domain\Snapshot\Filter\HighlightFilters'
+            $normalizer: '@App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer'
+            $store:      '@App\NewsReview\Domain\Homepage\HomepageStore'
+
     App\NewsReview\Infrastructure\ApiPlatform\Listener\HighlightsCacheHeaderListener:
         tags:
             - { name: kernel.event_subscriber }
