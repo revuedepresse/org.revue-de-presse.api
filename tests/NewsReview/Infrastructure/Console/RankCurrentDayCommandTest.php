@@ -94,8 +94,27 @@ final class RankCurrentDayCommandTest extends TestCase
     {
         $display = $this->display(['at://steady.example/1' => 5]);
 
-        // The console wraps the note, so the unwrapped part is what is asserted.
-        self::assertStringContainsString('1 of 10 places filled', $display);
+        // The console wraps the note, so the verdict table is what is asserted.
+        self::assertStringContainsString('1 of 10', $display);
+        self::assertStringContainsString('the day before', $display);
+    }
+
+    /**
+     * Three lists, so three homepages, and they do not fill at the same rate:
+     * each is answered on its own.
+     */
+    public function test_reports_what_each_of_the_three_homepages_would_show(): void
+    {
+        $tester = $this->tester(['at://steady.example/1' => 5]);
+        $tester->execute(['--day' => self::DAY, '--as-of' => self::DAY . ' 12:00']);
+        $display = $tester->getDisplay();
+
+        foreach (['fr', 'coop-medias', 'fr-coop-medias'] as $list) {
+            self::assertStringContainsString($list, $display);
+        }
+
+        self::assertStringContainsString('would show', $display);
+        self::assertStringContainsString('the day before', $display);
     }
 
     public function test_refuses_a_time_before_the_day_began(): void
@@ -110,7 +129,7 @@ final class RankCurrentDayCommandTest extends TestCase
     private function display(array $reposts): string
     {
         $tester = $this->tester($reposts);
-        $tester->execute(['--day' => self::DAY, '--as-of' => self::DAY . ' 12:00']);
+        $tester->execute(['--day' => self::DAY, '--as-of' => self::DAY . ' 12:00', '--list' => 'fr']);
 
         return $tester->getDisplay();
     }

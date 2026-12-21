@@ -41,7 +41,7 @@ final class RankCurrentDayCommand extends Command
         $this
             ->addOption('day', null, InputOption::VALUE_REQUIRED, 'Calendar day in Europe/Paris; defaults to today')
             ->addOption('as-of', null, InputOption::VALUE_REQUIRED, 'Measure the day as it stood at this time; defaults to now')
-            ->addOption('list', null, InputOption::VALUE_REQUIRED, 'Publisher list: fr, coop-medias or fr-coop-medias', 'fr');
+            ->addOption('list', null, InputOption::VALUE_REQUIRED, 'Publisher list: fr, coop-medias, fr-coop-medias, or all', 'all');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -65,47 +65,61 @@ final class RankCurrentDayCommand extends Command
             return Command::INVALID;
         }
 
+        $listOption = (string) $input->getOption('list');
+
         try {
-            $day  = ParisDay::upTo($date, $asOf);
-            $list = PublisherList::fromQuery((string) $input->getOption('list'));
+            $day = ParisDay::upTo($date, $asOf);
+            // Each list is its own homepage, and they do not fill at the same
+            // rate, so each is asked separately and answered separately.
+            $lists = $listOption === 'all'
+                ? PublisherList::cases()
+                : [PublisherList::fromQuery($listOption)];
         } catch (\InvalidArgumentException | UnknownPublisherList $exception) {
             $io->error($exception->getMessage());
 
             return Command::INVALID;
         }
 
-        $candidates = $this->repository->candidates($day, $list);
-        $topTen     = $this->rebuilder->rebuild($day, $candidates)->topTen('now');
+        $at      = $asOf->setTimezone($paris)->format('H:i');
+        $verdict = [];
 
-        $io->section(sprintf(
-            '%s, %s list, as it stood at %s (Paris)',
-            $day->date(),
-            $list->value,
-            $asOf->setTimezone($paris)->format('H:i'),
-        ));
+        foreach ($lists as $list) {
+            $candidates = $this->repository->candidates($day, $list);
+            $topTen     = $this->rebuilder->rebuild($day, $candidates)->topTen('now');
+            $filled     = count($topTen);
 
-        $io->table(
-            ['#', 'account', 'reposts', 'likes', 'post'],
-            array_map(
-                static fn(RankedPost $post, int $rank): array => [$rank + 1, $post->handle, $post->reposts, $post->likes, $post->uri],
-                $topTen,
-                array_keys($topTen),
-            ),
-        );
+            $io->section(sprintf('%s, %s list, as it stood at %s (Paris)', $day->date(), $list->value, $at));
 
-        $io->writeln(sprintf('  %d candidate post(s) published that day', count($candidates)));
+            $io->table(
+                ['#', 'account', 'reposts', 'likes', 'post'],
+                array_map(
+                    static fn(RankedPost $post, int $rank): array => [$rank + 1, $post->handle, $post->reposts, $post->likes, $post->uri],
+                    $topTen,
+                    array_keys($topTen),
+                ),
+            );
 
-        if (count($topTen) < self::HOMEPAGE_SIZE) {
-            $io->note(sprintf(
-                '%d of %d places filled: the homepage would still be showing the day before.',
-                count($topTen),
-                self::HOMEPAGE_SIZE,
-            ));
+            $io->writeln(sprintf('  %d candidate post(s) published that day', count($candidates)));
+
+            $verdict[] = [
+                $list->value,
+                sprintf('%d of %d', $filled, self::HOMEPAGE_SIZE),
+                $filled >= self::HOMEPAGE_SIZE ? 'today' : 'the day before',
+            ];
+        }
+
+        $io->section(sprintf('What each homepage would show at %s', $at));
+        $io->table(['list', 'places filled', 'would show'], $verdict);
+
+        $ready = array_filter($verdict, static fn(array $row): bool => $row[2] === 'today');
+
+        if ($ready === []) {
+            $io->note(sprintf('No list has %d places filled: every homepage would still be showing the day before.', self::HOMEPAGE_SIZE));
 
             return Command::SUCCESS;
         }
 
-        $io->success(sprintf('All %d places filled: the homepage would show this day.', self::HOMEPAGE_SIZE));
+        $io->success(sprintf('%d of %d list(s) would show the day in progress.', count($ready), count($verdict)));
 
         return Command::SUCCESS;
     }
