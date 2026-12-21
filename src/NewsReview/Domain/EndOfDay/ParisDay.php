@@ -10,8 +10,11 @@ namespace App\NewsReview\Domain\EndOfDay;
  */
 final class ParisDay
 {
-    private function __construct(private readonly \DateTimeImmutable $start)
-    {
+    /** @param array<string, \DateTimeImmutable>|null $measuredAt */
+    private function __construct(
+        private readonly \DateTimeImmutable $start,
+        private readonly ?array $measuredAt = null,
+    ) {
     }
 
     public static function of(string $date): self
@@ -23,6 +26,25 @@ final class ParisDay
         }
 
         return new self($start);
+    }
+
+    /**
+     * The same day, measured once at a single instant rather than at the close
+     * of business. A day still running has no 22:00 and no midnight to report,
+     * only how it stands now.
+     */
+    public static function upTo(string $date, \DateTimeImmutable $asOf): self
+    {
+        $day = self::of($date);
+        $at  = $asOf->setTimezone(new \DateTimeZone('UTC'));
+
+        if ($at < $day->startsAt()) {
+            throw new \InvalidArgumentException(
+                sprintf('%s had not started at %s.', $date, $at->format(\DateTimeInterface::ATOM)),
+            );
+        }
+
+        return new self($day->start, ['now' => $at > $day->endsAt() ? $day->endsAt() : $at]);
     }
 
     public function date(): string
@@ -40,9 +62,13 @@ final class ParisDay
         return $this->utc($this->start->modify('+1 day'));
     }
 
-    /** @return array{'22:00': \DateTimeImmutable, midnight: \DateTimeImmutable} */
+    /** @return array<string, \DateTimeImmutable> */
     public function cutOffs(): array
     {
+        if ($this->measuredAt !== null) {
+            return $this->measuredAt;
+        }
+
         return [
             '22:00' => $this->utc($this->start->setTime(22, 0)),
             'midnight' => $this->endsAt(),
