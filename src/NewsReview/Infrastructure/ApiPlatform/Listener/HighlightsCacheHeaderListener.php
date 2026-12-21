@@ -20,11 +20,23 @@ final class HighlightsCacheHeaderListener implements EventSubscriberInterface
             return;
         }
 
-        $value = $event->getRequest()->attributes->get('_highlights_cache');
+        $request  = $event->getRequest();
+        $response = $event->getResponse();
+
+        $value = $request->attributes->get('_highlights_cache');
         if ($value === null) {
             return;
         }
 
-        $event->getResponse()->headers->set('x-cache', (string) $value);
+        $response->headers->set('x-cache', (string) $value);
+
+        // A strictly-served payload names a day the request did not, so the
+        // caller is told which one it got, and when it was computed.
+        foreach (['_homepage_day' => 'x-homepage-day', '_homepage_computed_at' => 'x-homepage-computed-at'] as $attribute => $header) {
+            $carried = $request->attributes->get($attribute);
+            if ($carried !== null) {
+                $response->headers->set($header, (string) $carried);
+            }
+        }
     }
 }

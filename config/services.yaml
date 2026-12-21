@@ -15,6 +15,9 @@ services:
 
     App\Infrastructure\Cache\RedisCache: '@app.cache.redis'
 
+    App\NewsReview\Domain\Homepage\HomepageStore: '@App\NewsReview\Infrastructure\Cache\RedisHomepageStore'
+    App\NewsReview\Domain\Replay\RankingFrameStore: '@App\NewsReview\Infrastructure\Database\DbalRankingFrameStore'
+
     App\TikTok\Infrastructure\Http\HttpTikTokOAuthClient:
         arguments:
             $httpClient:   '@Symfony\Contracts\HttpClient\HttpClientInterface'
