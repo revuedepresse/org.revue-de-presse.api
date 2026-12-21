@@ -6,6 +6,7 @@ namespace App\NewsReview\Infrastructure\ApiPlatform\State;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\NewsReview\Domain\Model\HighlightDto;
+use App\NewsReview\Domain\Model\HighlightDtoHydrator;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightFilters;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer;
 use App\NewsReview\Domain\Snapshot\PublisherList;
@@ -93,33 +94,13 @@ final class HighlightCollectionProvider implements ProviderInterface
         return array_map(fn(array $raw): HighlightDto => $this->normalizer->toDto($raw), $filtered);
     }
 
+    /**
+     * @param  array<int, array<string, mixed>> $rows
+     * @return array<int, HighlightDto>
+     */
     private function dtosFromRaw(array $rows): array
     {
-        return array_map(
-            function (array $row): HighlightDto {
-                $date = $row['date'] ?? null;
-                if ($date instanceof \DateTimeImmutable) {
-                    $dt = $date;
-                } elseif (is_array($date) && isset($date['date'])) {
-                    $dt = new \DateTimeImmutable($date['date']);
-                } else {
-                    $dt = new \DateTimeImmutable((string) ($date ?? 'now'));
-                }
-
-                return new HighlightDto(
-                    publicationId: (string) ($row['publicationId'] ?? ''),
-                    screenName:    (string) ($row['screenName'] ?? ''),
-                    avatarUrl:     isset($row['avatarUrl']) ? (string) $row['avatarUrl'] : null,
-                    text:          (string) ($row['text'] ?? ''),
-                    reposts:       (int) ($row['reposts'] ?? 0),
-                    likes:         (int) ($row['likes'] ?? 0),
-                    replies:       (int) ($row['replies'] ?? 0),
-                    date:          $dt,
-                    url:           (string) ($row['url'] ?? ''),
-                );
-            },
-            $rows,
-        );
+        return HighlightDtoHydrator::fromRows($rows);
     }
 
     private function parseQuery(array $query): array
