@@ -31,16 +31,17 @@ final class WarmHomepageCommand extends Command
     }
 
     /**
-     * A top ten drawn from a handful of posts is not a ranking. Until the day
-     * has at least this many, the day before is served instead.
+     * How many the homepage shows, and so also how many a day needs before it
+     * is worth showing: a top ten drawn from a handful of posts is not a
+     * ranking, and until the day has this many the day before is served.
      */
-    private const ENOUGH_FOR_A_RANKING = 10;
+    private const HOMEPAGE_SIZE = 10;
 
     protected function configure(): void
     {
         $this
             ->addOption('day', null, InputOption::VALUE_REQUIRED, 'The day to compute, as Y-m-d; defaults to today in Europe/Paris')
-            ->addOption('minimum', null, InputOption::VALUE_REQUIRED, 'Rows the day needs before it replaces the day before', (string) self::ENOUGH_FOR_A_RANKING)
+            ->addOption('minimum', null, InputOption::VALUE_REQUIRED, 'Rows the day needs before it replaces the day before', (string) self::HOMEPAGE_SIZE)
             ->addOption('list', null, InputOption::VALUE_REQUIRED, 'Only this list, instead of every one');
     }
 
@@ -54,7 +55,7 @@ final class WarmHomepageCommand extends Command
             : (new \DateTimeImmutable('today', new \DateTimeZone('Europe/Paris')))->format('Y-m-d');
 
         $minimumOption = $input->getOption('minimum');
-        $minimum = is_numeric($minimumOption) ? max(1, (int) $minimumOption) : self::ENOUGH_FOR_A_RANKING;
+        $minimum = is_numeric($minimumOption) ? max(1, (int) $minimumOption) : self::HOMEPAGE_SIZE;
 
         try {
             $dayBefore = (new \DateTimeImmutable($day, new \DateTimeZone('Europe/Paris')))
@@ -99,13 +100,17 @@ final class WarmHomepageCommand extends Command
                     continue;
                 }
 
-                $this->store->write($list, $ranking, new HomepageSnapshot($showing, $computedAt, $rows));
+                // Nothing downstream trims this: the operation serves what is
+                // stored, so what is stored is the page.
+                $page = array_slice($rows, 0, self::HOMEPAGE_SIZE);
+
+                $this->store->write($list, $ranking, new HomepageSnapshot($showing, $computedAt, $page));
                 ++$written;
                 $io->writeln(sprintf(
                     '  <info>warmed</info> %s / %s: %d rows for %s%s',
                     $list->value,
                     $ranking->value,
-                    count($rows),
+                    count($page),
                     $showing,
                     $showing === $day ? '' : sprintf(' (%s has under %d)', $day, $minimum),
                 ));
@@ -131,6 +136,8 @@ final class WarmHomepageCommand extends Command
         // visitor gets.
         $filtered = $this->filters->apply(array_values($statuses), [
             'includeRetweets' => false,
+            'distinctSources' => true,
+            'excludeMedia'    => true,
             'list'            => $list,
             'ranking'         => $ranking,
         ]);

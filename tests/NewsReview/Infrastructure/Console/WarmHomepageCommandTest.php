@@ -28,7 +28,7 @@ class WarmHomepageCommandTest extends TestCase
 
         self::assertInstanceOf(HomepageSnapshot::class, $snapshot);
         self::assertSame(self::DAY_BEFORE, $snapshot->day);
-        self::assertCount(12, $snapshot->rows);
+        self::assertCount(10, $snapshot->rows);
     }
 
     public function test_shows_today_once_it_has_enough(): void
@@ -60,6 +60,37 @@ class WarmHomepageCommandTest extends TestCase
         $this->runWith($store, self::rows(0), self::rows(0));
 
         self::assertSame($held, $store->read(PublisherList::FrenchMedia, Ranking::FirstSighting));
+    }
+
+    public function test_stores_no_more_than_the_page_shows(): void
+    {
+        $store = $this->warm(self::rows(25), self::rows(12));
+
+        $snapshot = $store->read(PublisherList::FrenchMedia, Ranking::FirstSighting);
+
+        self::assertSame(self::TODAY, $snapshot?->day);
+        self::assertCount(10, $snapshot->rows);
+    }
+
+    public function test_counts_a_source_once_as_the_site_asks(): void
+    {
+        // Twelve posts, but from two accounts: not a ranking of twelve.
+        $repeated = array_map(
+            static function (array $row, int $n): array {
+                $row['screen_name'] = 'author' . ($n % 2);
+
+                return $row;
+            },
+            self::rows(12),
+            range(0, 11),
+        );
+
+        $store = $this->warm($repeated, self::rows(12));
+
+        $snapshot = $store->read(PublisherList::FrenchMedia, Ranking::FirstSighting);
+
+        // Today collapsed to two sources, so the day before is served instead.
+        self::assertSame(self::DAY_BEFORE, $snapshot?->day);
     }
 
     public function test_a_lower_minimum_lets_today_through_sooner(): void
