@@ -94,6 +94,16 @@ services:
             $normalizer: '@App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer'
             $store:      '@App\NewsReview\Domain\Homepage\HomepageStore'
 
+    # Replay: every change to a ranking, recorded so any past moment resolves.
+    App\NewsReview\Infrastructure\Database\DbalRankingFrameStore:
+        arguments:
+            $connection: '@doctrine.dbal.default_connection'
+
+    App\NewsReview\Infrastructure\Console\RecordRankingFrameCommand:
+        arguments:
+            $homepage: '@App\NewsReview\Domain\Homepage\HomepageStore'
+            $frames:   '@App\NewsReview\Domain\Replay\RankingFrameStore'
+
     App\NewsReview\Infrastructure\ApiPlatform\Listener\HighlightsCacheHeaderListener:
         tags:
             - { name: kernel.event_subscriber }
