@@ -13,3 +13,9 @@ tiktok:
         path: ../../src/TikTok/Infrastructure/Controller/
         namespace: App\TikTok\Infrastructure\Controller
     type: attribute
+
+threads:
+    resource:
+        path: ../../src/Threads/Infrastructure/Controller/
+        namespace: App\Threads\Infrastructure\Controller
+    type: attribute
