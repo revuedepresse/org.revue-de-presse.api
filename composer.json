@@ -14,7 +14,7 @@
         "psr-4": { "App\\Tests\\": "tests/" }
     },
     "require": {
-        "php": ">=8.4",
+        "php": "^8.4",
         "ext-bcmath": "*",
         "ext-curl": "*",
         "ext-intl": "*",
@@ -89,7 +89,7 @@
     "config": {
         "bin-dir": "bin",
         "platform": {
-            "php": "8.5.0"
+            "php": "8.5.14"
         },
         "sort-packages": true,
         "allow-plugins": {
