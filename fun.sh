@@ -465,7 +465,7 @@ function run_php_unit_tests() {
 
     fi
 
-    bin/phpunit -c ./phpunit.xml.dist --verbose --debug --stop-on-failure --stop-on-error
+    bin/phpunit -c ./phpunit.xml.dist --debug --display-all-issues --stop-on-failure --stop-on-error
 }
 
 function set_file_permissions() {

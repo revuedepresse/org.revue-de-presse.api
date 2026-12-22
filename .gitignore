@@ -49,3 +49,4 @@ public/graphs
 
 *.tar.gz
 
+.phpunit.cache
