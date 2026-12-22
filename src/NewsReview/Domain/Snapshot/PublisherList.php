@@ -13,9 +13,6 @@ namespace App\NewsReview\Domain\Snapshot;
  */
 enum PublisherList: string
 {
-    private const FRENCH_MEDIA = 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3lbcwg7qq3z2h';
-    private const COOP_MEDIAS = 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3mymhj5akx32w';
-
     case FrenchMedia = 'fr';
     case CoopMedias = 'coop-medias';
     // Members of either list, each post counted once.
@@ -32,20 +29,6 @@ enum PublisherList: string
         }
 
         return self::tryFrom($value) ?? throw new UnknownPublisherList($value);
-    }
-
-    /**
-     * The Bluesky lists this one ranks.
-     *
-     * @return non-empty-list<string> at:// list URIs
-     */
-    public function listUris(): array
-    {
-        return match ($this) {
-            self::FrenchMedia => [self::FRENCH_MEDIA],
-            self::CoopMedias => [self::COOP_MEDIAS],
-            self::FrenchAndCoopMedias => [self::FRENCH_MEDIA, self::COOP_MEDIAS],
-        };
     }
 
     public function snapshotFileName(string $date, Ranking $ranking = Ranking::FirstSighting): string

@@ -7,6 +7,7 @@ use App\NewsReview\Domain\Snapshot\CurrentDayReader;
 use App\NewsReview\Domain\Snapshot\PublicationText;
 use App\NewsReview\Domain\Snapshot\PublisherList;
 use Doctrine\DBAL\ArrayParameterType;
+use App\NewsReview\Infrastructure\Snapshot\PublisherListUris;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 
@@ -24,8 +25,10 @@ final class DbalCurrentDayReader implements CurrentDayReader
     private const PLACES = 10;
     private const PARIS = 'Europe/Paris';
 
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly PublisherListUris $listUris,
+    ) {
     }
 
     /**
@@ -70,7 +73,7 @@ SELECT * FROM best
  LIMIT :places
 SQL,
             [
-                'lists' => $list->listUris(),
+                'lists' => $this->listUris->of($list),
                 'starts_at' => $starts->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'),
                 'ends_at' => $starts->modify('+1 day')->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'),
                 'places' => self::PLACES,

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Tests\NewsReview\Infrastructure\Console;
 
+use App\Tests\NewsReview\Infrastructure\Snapshot\PublisherListUrisFixture;
 use App\NewsReview\Domain\EndOfDay\EndOfDayRebuilder;
 use App\NewsReview\Domain\EndOfDay\ParisDay;
 use App\NewsReview\Infrastructure\Console\RebuildEndOfDayCommand;
@@ -36,7 +37,7 @@ final class RebuildEndOfDayCommandTest extends TestCase
         $before = array_values(ParisDay::of('2026-10-23')->cutOffs())[0]->modify('-1 hour');
         $interactions = new FakeInteractions(['at://reporterre/1' => [[$before, $before], [$before]]]);
 
-        return new CommandTester(new RebuildEndOfDayCommand(new EndOfDayRebuilder($interactions), new DbalEndOfDayRepository($this->db)));
+        return new CommandTester(new RebuildEndOfDayCommand(new EndOfDayRebuilder($interactions), new DbalEndOfDayRepository($this->db, PublisherListUrisFixture::create())));
     }
 
     public function test_dry_run_prints_the_top_ten_at_each_cut_off_and_writes_nothing(): void
