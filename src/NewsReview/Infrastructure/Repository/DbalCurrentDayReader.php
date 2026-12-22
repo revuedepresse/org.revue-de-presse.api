@@ -6,7 +6,6 @@ namespace App\NewsReview\Infrastructure\Repository;
 use App\NewsReview\Domain\Snapshot\CurrentDayReader;
 use App\NewsReview\Domain\Snapshot\PublicationText;
 use App\NewsReview\Domain\Snapshot\PublisherList;
-use App\NewsReview\Infrastructure\EndOfDay\DbalEndOfDayRepository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
@@ -71,7 +70,7 @@ SELECT * FROM best
  LIMIT :places
 SQL,
             [
-                'lists' => DbalEndOfDayRepository::LIST_URIS[$list->value],
+                'lists' => $list->listUris(),
                 'starts_at' => $starts->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'),
                 'ends_at' => $starts->modify('+1 day')->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'),
                 'places' => self::PLACES,

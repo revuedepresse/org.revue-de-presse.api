@@ -17,15 +17,6 @@ use Symfony\Component\Uid\Uuid;
  */
 final class DbalEndOfDayRepository
 {
-    private const FRENCH_MEDIA = 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3lbcwg7qq3z2h';
-    private const COOP_MEDIAS = 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3mymhj5akx32w';
-
-    // Bluesky lists whose members are ranked, by publisher list.
-    public const LIST_URIS = [
-        'fr' => [self::FRENCH_MEDIA],
-        'coop-medias' => [self::COOP_MEDIAS],
-        'fr-coop-medias' => [self::FRENCH_MEDIA, self::COOP_MEDIAS],
-    ];
     private const UTC = 'Y-m-d H:i:s';
 
     public function __construct(private readonly Connection $connection)
@@ -54,7 +45,7 @@ SELECT DISTINCT p.document_id AS uri,
    AND p.document_id LIKE 'at://%'
  ORDER BY p.document_id
 SQL, [
-            'lists' => self::LIST_URIS[$list->value],
+            'lists' => $list->listUris(),
             'starts_at' => $day->startsAt()->format(self::UTC),
             'ends_at' => $day->endsAt()->format(self::UTC),
         ], [

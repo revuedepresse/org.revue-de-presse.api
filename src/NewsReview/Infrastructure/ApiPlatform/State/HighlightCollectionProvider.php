@@ -38,8 +38,8 @@ final class HighlightCollectionProvider implements ProviderInterface
         private readonly RequestStack $requestStack,
         private readonly LoggerInterface $logger,
         private readonly string $apiEnv,
+        private readonly CurrentDayReader $currentDay,
         private readonly string $defaultRanking = 'first-sighting',
-        private readonly ?CurrentDayReader $currentDay = null,
     ) {
     }
 
@@ -108,7 +108,7 @@ final class HighlightCollectionProvider implements ProviderInterface
             ? $params['startDate']->format('Y-m-d')
             : 'unknown';
 
-        if ($this->currentDay !== null && $this->isDayInProgress($params)) {
+        if ($this->isDayInProgress($params)) {
             $statuses = $this->currentDay->read($date, $params['list']);
             $filtered = $this->filters->apply($statuses, $params);
 
