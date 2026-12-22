@@ -20,6 +20,11 @@ final class FilesystemMediaOffers
 
     public function __construct(private readonly string $directory)
     {
+        if (trim($directory) === '') {
+            throw new \LogicException(
+                'THREADS_MEDIA_DIR is unset. It must name a writable directory that outlives a release.',
+            );
+        }
     }
 
     public static function isWellFormed(string $token): bool

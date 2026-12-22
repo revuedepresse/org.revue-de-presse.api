@@ -107,6 +107,19 @@ final class FilesystemMediaOffersTest extends TestCase
         self::assertFileDoesNotExist($offers->payloadPath($stale->token));
     }
 
+    /**
+     * A misconfigured app should not start. The alternative is a directory of
+     * "" that only fails on the first fetch, long after the deploy looked fine.
+     */
+    #[Test]
+    public function it_refuses_to_exist_without_a_directory(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessageMatches('/THREADS_MEDIA_DIR/');
+
+        new FilesystemMediaOffers('');
+    }
+
     #[Test]
     public function it_refuses_to_offer_a_file_that_is_not_there(): void
     {
