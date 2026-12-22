@@ -19,7 +19,7 @@ final class PublisherListUris
     /** @return non-empty-list<string> at:// list URIs */
     public function of(PublisherList $list): array
     {
-        $uris = array_values($this->urisByList[$list->value] ?? []);
+        $uris = $this->urisByList[$list->value] ?? [];
 
         if ($uris === []) {
             throw new \LogicException(
