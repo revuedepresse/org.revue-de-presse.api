@@ -50,6 +50,7 @@ services:
             $logger:       '@logger'
             $apiEnv:       '%kernel.environment%'
             $defaultRanking: '%env(HIGHLIGHTS_DEFAULT_RANKING)%'
+            $currentDay:   '@App\NewsReview\Infrastructure\Repository\DbalCurrentDayReader'
         tags:
             - { name: 'api_platform.state_provider' }
 
@@ -118,3 +119,7 @@ services:
             $enabled: '%env(bool:RATE_LIMIT_ENABLED)%'
         tags:
             - { name: kernel.event_subscriber }
+
+    App\NewsReview\Infrastructure\Repository\DbalCurrentDayReader:
+        arguments:
+            $connection: '@doctrine.dbal.default_connection'

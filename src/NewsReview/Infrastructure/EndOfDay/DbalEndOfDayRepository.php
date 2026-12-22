@@ -21,7 +21,7 @@ final class DbalEndOfDayRepository
     private const COOP_MEDIAS = 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3mymhj5akx32w';
 
     // Bluesky lists whose members are ranked, by publisher list.
-    private const LIST_URIS = [
+    public const LIST_URIS = [
         'fr' => [self::FRENCH_MEDIA],
         'coop-medias' => [self::COOP_MEDIAS],
         'fr-coop-medias' => [self::FRENCH_MEDIA, self::COOP_MEDIAS],
