@@ -28,6 +28,7 @@ when@prod:
             - { path: ^/api/tiktok/oauth/callback,  role: PUBLIC_ACCESS }
             - { path: ^/api/tiktok/webhook/callback, role: PUBLIC_ACCESS }
             - { path: ^/api/threads/oauth/callback, role: PUBLIC_ACCESS }
+            - { path: ^/api/threads/media/, role: PUBLIC_ACCESS }
             - { path: ^/api,                        role: ROLE_USER }
 
 when@dev:
@@ -40,6 +41,7 @@ when@dev:
             - { path: ^/api/tiktok/oauth/callback,  role: PUBLIC_ACCESS }
             - { path: ^/api/tiktok/webhook/callback, role: PUBLIC_ACCESS }
             - { path: ^/api/threads/oauth/callback, role: PUBLIC_ACCESS }
+            - { path: ^/api/threads/media/, role: PUBLIC_ACCESS }
             - { path: ^/api,                        role: ROLE_USER }
 
 when@test:
@@ -52,4 +54,5 @@ when@test:
             - { path: ^/api/tiktok/oauth/callback,  role: PUBLIC_ACCESS }
             - { path: ^/api/tiktok/webhook/callback, role: PUBLIC_ACCESS }
             - { path: ^/api/threads/oauth/callback, role: PUBLIC_ACCESS }
+            - { path: ^/api/threads/media/, role: PUBLIC_ACCESS }
             - { path: ^/api,                        role: ROLE_USER }

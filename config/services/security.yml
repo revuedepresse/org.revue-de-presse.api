@@ -140,3 +140,17 @@ services:
         arguments:
             $connection: '@doctrine.dbal.default_connection'
             $listUris:   '@App\NewsReview\Infrastructure\Snapshot\PublisherListUris'
+
+    App\Threads\Infrastructure\Media\FilesystemMediaOffers:
+        arguments:
+            $directory: '%env(resolve:THREADS_MEDIA_DIR)%'
+
+    App\Threads\Infrastructure\Console\OfferThreadsMediaCommand:
+        arguments:
+            $offers:        '@App\Threads\Infrastructure\Media\FilesystemMediaOffers'
+            $publicBaseUrl: '%env(THREADS_MEDIA_BASE_URL)%'
+
+    App\Threads\Infrastructure\Controller\ThreadsMediaController:
+        arguments:
+            $offers: '@App\Threads\Infrastructure\Media\FilesystemMediaOffers'
+        tags: ['controller.service_arguments']
