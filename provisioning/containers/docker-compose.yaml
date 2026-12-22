@@ -52,6 +52,7 @@ services:
             - '../../../shared/latest_cache/:/var/www/shared/latest_cache/'
             - '../../../shared/log/:/var/www/shared/log/'
             - '../../../shared/run/:/var/www/shared/run/'
+            - '../../../shared/media/:/var/www/shared/media/'
             - type: bind
               source: './service/templates/www.conf'
               target: '/etc/php-8.5/php-fpm.d/www.conf'
