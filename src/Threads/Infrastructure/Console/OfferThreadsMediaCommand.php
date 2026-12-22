@@ -28,7 +28,7 @@ final class OfferThreadsMediaCommand extends Command
     protected function configure(): void
     {
         $this
-            ->addArgument('file', InputArgument::REQUIRED, 'The file to offer')
+            ->addArgument('file', InputArgument::OPTIONAL, 'The file to offer; omitted with --prune')
             ->addOption('ttl', null, InputOption::VALUE_REQUIRED, 'Seconds the URL stays valid', '3600')
             ->addOption('content-type', null, InputOption::VALUE_REQUIRED, 'Served content type', 'video/mp4')
             ->addOption('note', null, InputOption::VALUE_REQUIRED, 'A note kept beside the offer')
@@ -46,6 +46,13 @@ final class OfferThreadsMediaCommand extends Command
             return Command::SUCCESS;
         }
 
+        $file = $input->getArgument('file');
+        if ($file === null) {
+            $io->error('Give a file to offer, or --prune to sweep what has expired.');
+
+            return Command::INVALID;
+        }
+
         $ttl = (int) $input->getOption('ttl');
         if ($ttl < 60) {
             $io->error('--ttl must be at least 60 seconds.');
@@ -55,7 +62,7 @@ final class OfferThreadsMediaCommand extends Command
 
         try {
             $offer = $this->offers->offer(
-                (string) $input->getArgument('file'),
+                (string) $file,
                 (string) $input->getOption('content-type'),
                 $ttl,
                 $input->getOption('note') === null ? null : (string) $input->getOption('note'),
