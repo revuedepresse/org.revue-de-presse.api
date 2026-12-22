@@ -8,6 +8,7 @@ use ApiPlatform\State\ProviderInterface;
 use App\NewsReview\Domain\Model\HighlightDto;
 use App\NewsReview\Domain\Model\HighlightDtoHydrator;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightFilters;
+use App\NewsReview\Domain\Snapshot\CurrentDayReader;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer;
 use App\NewsReview\Domain\Snapshot\PublisherList;
 use App\NewsReview\Domain\Snapshot\Ranking;
@@ -15,6 +16,7 @@ use App\NewsReview\Domain\Snapshot\SnapshotReader;
 use App\NewsReview\Domain\Snapshot\UnknownPublisherList;
 use App\NewsReview\Domain\Snapshot\UnknownRanking;
 use App\NewsReview\Infrastructure\Repository\CacheKey\HighlightCacheKey;
+
 use App\Infrastructure\Cache\RedisCache;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -25,6 +27,9 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  */
 final class HighlightCollectionProvider implements ProviderInterface
 {
+    private const SETTLED_TTL = 3600;
+    private const LIVE_TTL = 60;
+
     public function __construct(
         private readonly SnapshotReader $reader,
         private readonly HighlightFilters $filters,
@@ -33,6 +38,7 @@ final class HighlightCollectionProvider implements ProviderInterface
         private readonly RequestStack $requestStack,
         private readonly LoggerInterface $logger,
         private readonly string $apiEnv,
+        private readonly CurrentDayReader $currentDay,
         private readonly string $defaultRanking = 'first-sighting',
     ) {
     }
@@ -51,7 +57,10 @@ final class HighlightCollectionProvider implements ProviderInterface
             return $this->loadFresh($params);
         }
 
-        $key = 'highlights:items:' . HighlightCacheKey::from($params);
+        $live = $this->isDayInProgress($params);
+        // A running day and a settled one are never the same reading, so they
+        // never share a key: the live one expires with the page's own pace.
+        $key = ($live ? 'highlights:live:' : 'highlights:items:') . HighlightCacheKey::from($params);
 
         try {
             $client = $this->redis->getClient();
@@ -65,7 +74,7 @@ final class HighlightCollectionProvider implements ProviderInterface
             $this->setCacheLabel('miss');
             $fresh = iterator_to_array($this->loadFresh($params));
             $rawForCache = array_map(static fn(HighlightDto $d): array => (array) $d, $fresh);
-            $client->setex($key, 3600, json_encode($rawForCache, JSON_THROW_ON_ERROR));
+            $client->setex($key, $live ? self::LIVE_TTL : self::SETTLED_TTL, json_encode($rawForCache, JSON_THROW_ON_ERROR));
 
             return $fresh;
         } catch (\Throwable $exception) {
@@ -76,11 +85,36 @@ final class HighlightCollectionProvider implements ProviderInterface
         }
     }
 
+    /**
+     * Whether the request asks for the day that is still running. Such a day
+     * has no stored snapshot until it is over, and its counters move.
+     */
+    private function isDayInProgress(array $params): bool
+    {
+        if (!$params['startDate'] instanceof \DateTimeInterface
+            || !$params['endDate'] instanceof \DateTimeInterface) {
+            return false;
+        }
+
+        $today = (new \DateTimeImmutable('today', new \DateTimeZone('Europe/Paris')))->format('Y-m-d');
+
+        return $params['startDate']->format('Y-m-d') === $today
+            && $params['endDate']->format('Y-m-d') === $today;
+    }
+
     private function loadFresh(array $params): iterable
     {
         $date = $params['startDate'] instanceof \DateTimeInterface
             ? $params['startDate']->format('Y-m-d')
             : 'unknown';
+
+        if ($this->isDayInProgress($params)) {
+            $statuses = $this->currentDay->read($date, $params['list']);
+            $filtered = $this->filters->apply($statuses, $params);
+
+            return array_map(fn(array $raw): HighlightDto => $this->normalizer->toDto($raw), $filtered);
+        }
+
         $snapshot = $this->reader->read($date, $params['list'], $params['ranking']);
         if ($snapshot === [] && $params['rankingFallback'] instanceof Ranking) {
             $snapshot = $this->reader->read($date, $params['list'], $params['rankingFallback']);

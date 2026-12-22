@@ -167,9 +167,6 @@
     "mtdowling/jmespath.php": {
         "version": "2.5-dev"
     },
-    "myclabs/deep-copy": {
-        "version": "1.x-dev"
-    },
     "nelmio/cors-bundle": {
         "version": "2.6",
         "recipe": {
@@ -283,12 +280,6 @@
     "sebastian/cli-parser": {
         "version": "1.0.1"
     },
-    "sebastian/code-unit": {
-        "version": "1.0.8"
-    },
-    "sebastian/code-unit-reverse-lookup": {
-        "version": "1.0.1"
-    },
     "sebastian/comparator": {
         "version": "3.0.2"
     },
@@ -318,9 +309,6 @@
     },
     "sebastian/recursion-context": {
         "version": "3.0.0"
-    },
-    "sebastian/resource-operations": {
-        "version": "1.0.0"
     },
     "sebastian/type": {
         "version": "3.0.x-dev"
@@ -657,9 +645,6 @@
     },
     "symfony/yaml": {
         "version": "5.1-dev"
-    },
-    "theseer/tokenizer": {
-        "version": "1.1.3"
     },
     "webmozart/assert": {
         "version": "1.6.0"

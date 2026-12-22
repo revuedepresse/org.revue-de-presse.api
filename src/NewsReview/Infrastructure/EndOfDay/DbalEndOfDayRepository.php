@@ -8,6 +8,7 @@ use App\NewsReview\Domain\EndOfDay\ParisDay;
 use App\NewsReview\Domain\EndOfDay\Rebuild;
 use App\NewsReview\Domain\Snapshot\PublisherList;
 use Doctrine\DBAL\ArrayParameterType;
+use App\NewsReview\Infrastructure\Snapshot\PublisherListUris;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Uid\Uuid;
 
@@ -17,19 +18,12 @@ use Symfony\Component\Uid\Uuid;
  */
 final class DbalEndOfDayRepository
 {
-    private const FRENCH_MEDIA = 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3lbcwg7qq3z2h';
-    private const COOP_MEDIAS = 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3mymhj5akx32w';
-
-    // Bluesky lists whose members are ranked, by publisher list.
-    private const LIST_URIS = [
-        'fr' => [self::FRENCH_MEDIA],
-        'coop-medias' => [self::COOP_MEDIAS],
-        'fr-coop-medias' => [self::FRENCH_MEDIA, self::COOP_MEDIAS],
-    ];
     private const UTC = 'Y-m-d H:i:s';
 
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly PublisherListUris $listUris,
+    ) {
     }
 
     /** @return list<Candidate> posts published during the Paris day by the list's members */
@@ -54,7 +48,7 @@ SELECT DISTINCT p.document_id AS uri,
    AND p.document_id LIKE 'at://%'
  ORDER BY p.document_id
 SQL, [
-            'lists' => self::LIST_URIS[$list->value],
+            'lists' => $this->listUris->of($list),
             'starts_at' => $day->startsAt()->format(self::UTC),
             'ends_at' => $day->endsAt()->format(self::UTC),
         ], [

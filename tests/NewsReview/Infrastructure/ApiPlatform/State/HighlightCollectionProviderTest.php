@@ -8,6 +8,7 @@ use App\NewsReview\Domain\Model\HighlightDto;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightFilters;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer;
 use App\NewsReview\Infrastructure\ApiPlatform\State\HighlightCollectionProvider;
+use App\Tests\NewsReview\Infrastructure\Repository\InMemoryCurrentDayReader;
 use App\Tests\NewsReview\Infrastructure\Repository\InMemorySnapshotReader;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -42,6 +43,7 @@ class HighlightCollectionProviderTest extends TestCase
             $stack,
             new NullLogger(),
             apiEnv: 'test',
+            currentDay: new InMemoryCurrentDayReader(),
         );
 
         $items = iterator_to_array($provider->provide(new GetCollection(uriTemplate: '/highlights')));
@@ -65,6 +67,7 @@ class HighlightCollectionProviderTest extends TestCase
             $stack,
             new NullLogger(),
             apiEnv: 'test',
+            currentDay: new InMemoryCurrentDayReader(),
         );
 
         $items = iterator_to_array($provider->provide(new GetCollection(uriTemplate: '/highlights')));
@@ -98,6 +101,7 @@ class HighlightCollectionProviderTest extends TestCase
                 $stack,
                 new NullLogger(),
                 apiEnv: 'test',
+            currentDay: new InMemoryCurrentDayReader(),
             );
 
             return array_map(
@@ -138,6 +142,7 @@ class HighlightCollectionProviderTest extends TestCase
                 $stack,
                 new NullLogger(),
                 apiEnv: 'test',
+            currentDay: new InMemoryCurrentDayReader(),
                 defaultRanking: $defaultRanking,
             );
 
@@ -178,6 +183,7 @@ class HighlightCollectionProviderTest extends TestCase
                 $stack,
                 new NullLogger(),
                 apiEnv: 'test',
+            currentDay: new InMemoryCurrentDayReader(),
                 defaultRanking: 'end-of-day',
             );
 
@@ -205,6 +211,7 @@ class HighlightCollectionProviderTest extends TestCase
             $stack,
             new NullLogger(),
             apiEnv: 'test',
+            currentDay: new InMemoryCurrentDayReader(),
         );
 
         $this->expectException(BadRequestHttpException::class);
@@ -225,6 +232,7 @@ class HighlightCollectionProviderTest extends TestCase
             $stack,
             new NullLogger(),
             apiEnv: 'test',
+            currentDay: new InMemoryCurrentDayReader(),
         );
 
         $this->expectException(BadRequestHttpException::class);
@@ -250,6 +258,7 @@ class HighlightCollectionProviderTest extends TestCase
             $stack,
             new NullLogger(),
             apiEnv: 'test',
+            currentDay: new InMemoryCurrentDayReader(),
         );
 
         $provider->provide(new GetCollection(uriTemplate: '/highlights'));

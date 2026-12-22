@@ -1,3 +1,14 @@
+parameters:
+    # Keyed by the value clients pass as ?list=; this deployment's lists only.
+    news_review.publisher_list_uris:
+        fr:
+            - 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3lbcwg7qq3z2h'
+        coop-medias:
+            - 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3mymhj5akx32w'
+        fr-coop-medias:
+            - 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3lbcwg7qq3z2h'
+            - 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3mymhj5akx32w'
+
 services:
     _defaults:
         autowire: true
@@ -50,6 +61,7 @@ services:
             $logger:       '@logger'
             $apiEnv:       '%kernel.environment%'
             $defaultRanking: '%env(HIGHLIGHTS_DEFAULT_RANKING)%'
+            $currentDay:   '@App\NewsReview\Infrastructure\Repository\DbalCurrentDayReader'
         tags:
             - { name: 'api_platform.state_provider' }
 
@@ -64,9 +76,14 @@ services:
         arguments:
             $interactions: '@App\NewsReview\Domain\EndOfDay\Interactions'
 
+    App\NewsReview\Infrastructure\Snapshot\PublisherListUris:
+        arguments:
+            $urisByList: '%news_review.publisher_list_uris%'
+
     App\NewsReview\Infrastructure\EndOfDay\DbalEndOfDayRepository:
         arguments:
             $connection: '@doctrine.dbal.default_connection'
+            $listUris:   '@App\NewsReview\Infrastructure\Snapshot\PublisherListUris'
 
     App\NewsReview\Infrastructure\Console\RebuildEndOfDayCommand: ~
 
@@ -118,3 +135,8 @@ services:
             $enabled: '%env(bool:RATE_LIMIT_ENABLED)%'
         tags:
             - { name: kernel.event_subscriber }
+
+    App\NewsReview\Infrastructure\Repository\DbalCurrentDayReader:
+        arguments:
+            $connection: '@doctrine.dbal.default_connection'
+            $listUris:   '@App\NewsReview\Infrastructure\Snapshot\PublisherListUris'

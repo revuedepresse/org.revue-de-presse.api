@@ -8,6 +8,7 @@ use App\NewsReview\Domain\EndOfDay\ParisDay;
 use App\NewsReview\Domain\EndOfDay\Rebuild;
 use App\NewsReview\Domain\EndOfDay\RebuiltMeasurement;
 use App\NewsReview\Domain\Snapshot\PublisherList;
+use App\Tests\NewsReview\Infrastructure\Snapshot\PublisherListUrisFixture;
 use App\NewsReview\Infrastructure\EndOfDay\DbalEndOfDayRepository;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
@@ -17,6 +18,7 @@ final class DbalEndOfDayRepositoryTest extends TestCase
 {
     private const FR = 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3lbcwg7qq3z2h';
     private const COOP = 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3mymhj5akx32w';
+
 
     private Connection $db;
 
@@ -44,7 +46,7 @@ final class DbalEndOfDayRepositoryTest extends TestCase
 
     public function test_candidates_are_the_list_members_posts_of_the_paris_day(): void
     {
-        $candidates = (new DbalEndOfDayRepository($this->db))->candidates(ParisDay::of('2026-10-23'), PublisherList::FrenchMedia);
+        $candidates = (new DbalEndOfDayRepository($this->db, PublisherListUrisFixture::create()))->candidates(ParisDay::of('2026-10-23'), PublisherList::FrenchMedia);
 
         self::assertSame(
             [['at://lemonde/2', 'lemonde.fr', 201], ['at://lemonde/3', 'lemonde.fr', 303]],
@@ -59,7 +61,7 @@ final class DbalEndOfDayRepositoryTest extends TestCase
         $this->db->executeStatement("INSERT INTO publishers_list VALUES (3, '" . self::COOP . "', 'did:plc:lemonde', NULL), (4, '" . self::COOP . "', 'did:plc:coop', NULL)");
         $this->db->executeStatement("INSERT INTO publication VALUES (5, 'at://coop/1', 'coop.fr', '2026-10-23 10:00:00')");
 
-        $candidates = (new DbalEndOfDayRepository($this->db))->candidates(ParisDay::of('2026-10-23'), PublisherList::fromQuery('fr-coop-medias'));
+        $candidates = (new DbalEndOfDayRepository($this->db, PublisherListUrisFixture::create()))->candidates(ParisDay::of('2026-10-23'), PublisherList::fromQuery('fr-coop-medias'));
 
         self::assertSame(
             ['at://coop/1', 'at://lemonde/2', 'at://lemonde/3'],
@@ -69,7 +71,7 @@ final class DbalEndOfDayRepositoryTest extends TestCase
 
     public function test_storing_a_rebuild_twice_replaces_it_and_never_touches_fetched_rows(): void
     {
-        $repository = new DbalEndOfDayRepository($this->db);
+        $repository = new DbalEndOfDayRepository($this->db, PublisherListUrisFixture::create());
         $day = ParisDay::of('2026-10-23');
         $candidates = $repository->candidates($day, PublisherList::FrenchMedia);
         $rebuild = static function (int $reposts) use ($day, $candidates): Rebuild {

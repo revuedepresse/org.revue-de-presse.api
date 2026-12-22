@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Tests\NewsReview\Infrastructure\Console;
 
+use App\Tests\NewsReview\Infrastructure\Snapshot\PublisherListUrisFixture;
 use App\NewsReview\Domain\EndOfDay\EndOfDayRebuilder;
 use App\NewsReview\Infrastructure\Console\RankCurrentDayCommand;
 use App\NewsReview\Infrastructure\EndOfDay\DbalEndOfDayRepository;
@@ -146,7 +147,7 @@ final class RankCurrentDayCommandTest extends TestCase
 
         return new CommandTester(new RankCurrentDayCommand(
             new EndOfDayRebuilder(new FakeInteractions($timelines)),
-            new DbalEndOfDayRepository($this->db),
+            new DbalEndOfDayRepository($this->db, PublisherListUrisFixture::create()),
         ));
     }
 }
