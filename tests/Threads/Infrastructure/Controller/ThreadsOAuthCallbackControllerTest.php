@@ -31,20 +31,25 @@ final class ThreadsOAuthCallbackControllerTest extends TestCase
         self::assertStringContainsString('Authorization granted', (string) $response->getContent());
     }
 
-    /**
-     * The copy button has to carry the whole callback URL, and that URL
-     * contains the code: it cannot be stripped without breaking the exchange.
-     * What the page can do is keep it out of anything a camera would read.
-     */
     #[Test]
-    public function it_keeps_the_code_out_of_the_visible_page(): void
+    public function it_renders_neither_the_code_nor_the_state(): void
     {
-        $content = (string) $this->land(['code' => self::CODE, 'state' => 'st4te'])->getContent();
-        $visible = strip_tags($content);
+        $content = (string) $this->land(['code' => self::CODE, 'state' => 'st4teV4lue'])->getContent();
 
-        self::assertStringNotContainsString(self::CODE, $visible);
-        self::assertStringContainsString(substr(self::CODE, 0, 6), $visible);
-        self::assertStringContainsString(self::CODE, $content, 'the copy button still carries the URL');
+        self::assertStringNotContainsString(self::CODE, $content);
+        self::assertStringNotContainsString(substr(self::CODE, 0, 8), $content);
+        self::assertStringNotContainsString('st4teV4lue', $content);
+    }
+
+    #[Test]
+    public function it_renders_nothing_that_came_from_the_request(): void
+    {
+        $content = (string) $this->land([
+            'code'  => 'MARKER-ONE-aaaaaaaaaaaaaaaa',
+            'state' => 'MARKER-TWO',
+        ])->getContent();
+
+        self::assertStringNotContainsString('MARKER', $content);
     }
 
     #[Test]
@@ -54,17 +59,20 @@ final class ThreadsOAuthCallbackControllerTest extends TestCase
 
         self::assertStringContainsString('Copy the callback link', $content);
         self::assertStringNotContainsString('<textarea', $content);
+        self::assertStringContainsString('location.href', $content, 'the copy reads the address bar');
     }
 
     #[Test]
-    public function it_escapes_what_it_puts_in_the_page(): void
+    public function it_cannot_be_made_to_render_an_injection(): void
     {
         $content = (string) $this->land([
-            'code'  => '"><script>alert(1)</script>',
-            'state' => 'st4te',
+            'code'  => '"><script>alert(1)</script>aaaaaaaa',
+            'state' => '"><img onerror=alert(2)>',
         ])->getContent();
 
-        self::assertStringNotContainsString('<script>alert(1)', $content);
+        self::assertStringNotContainsString('alert(1)', $content);
+        self::assertStringNotContainsString('alert(2)', $content);
+        self::assertStringNotContainsString('onerror', $content);
     }
 
     #[Test]

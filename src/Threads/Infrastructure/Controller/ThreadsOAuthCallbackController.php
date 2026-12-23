@@ -13,9 +13,10 @@ use Symfony\Component\Routing\Attribute\Route;
  * grant and offers the callback URL for copying, so the maintainer can paste
  * it into the bootstrap CLI that performs the actual exchange.
  *
- * Mirrors TikTokOAuthCallbackController. The `code` itself is never rendered
- * in full, all rendered values are HTML-escaped, the page sets
- * `Cache-Control: no-store`, and missing or invalid parameters return
+ * Mirrors TikTokOAuthCallbackController. Neither the `code` nor the `state`
+ * reaches the rendered page: the browser reads the address bar for the copy,
+ * so a screen recording and the page source hold nothing single-use. The page
+ * sets `Cache-Control: no-store`, and missing or invalid parameters return
  * RFC 7807 problem+json.
  */
 final class ThreadsOAuthCallbackController
@@ -45,7 +46,7 @@ final class ThreadsOAuthCallbackController
         // Threads appends "#_" to the redirect. A fragment never reaches the
         // server, so the code below is already clean; the page says so because
         // the address bar still shows it to whoever copies from there.
-        $html = $this->renderCallbackHtml($code, $request->getUri());
+        $html = $this->renderCallbackHtml();
 
         return new Response($html, Response::HTTP_OK, [
             'Content-Type'  => 'text/html; charset=utf-8',
@@ -79,15 +80,12 @@ final class ThreadsOAuthCallbackController
         );
     }
 
-    private function renderCallbackHtml(string $code, string $fullUrl): string
+    /**
+     * Renders no part of the callback: the browser already holds the URL, so
+     * the page reads it from the address bar when the button is pressed.
+     */
+    private function renderCallbackHtml(): string
     {
-        $urlEsc = htmlspecialchars($fullUrl, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-
-        // The code is shown only as its first characters: enough to tell two
-        // authorizations apart, not enough to be useful to a shoulder or a
-        // screen recording.
-        $hintEsc = htmlspecialchars(mb_substr($code, 0, 6), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-
         return <<<HTML
 <!doctype html>
 <html lang="en">
@@ -141,17 +139,21 @@ final class ThreadsOAuthCallbackController
     <h1>Authorization granted</h1>
     <p>The Threads account approved this application. Copy the link below and
        paste it back where the authorization was started.</p>
-    <button type="button" id="copy" data-url="{$urlEsc}">Copy the callback link</button>
-    <p class="ref" id="status" role="status">Request <code>{$hintEsc}…</code> &middot; single-use, valid one hour</p>
+    <button type="button" id="copy">Copy the callback link</button>
+    <p class="ref" id="status" role="status">Single-use, valid one hour</p>
   </main>
   <script>
     const button = document.getElementById('copy');
     const status = document.getElementById('status');
     const original = status.textContent;
 
+    // Threads appends "#_"; a fragment never reached the server anyway, and
+    // the CLI does not want it.
+    const callbackUrl = () => location.href.replace(/#_?$/, '');
+
     button.addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText(button.dataset.url);
+        await navigator.clipboard.writeText(callbackUrl());
         button.textContent = 'Copied';
         status.textContent = 'The link is on your clipboard.';
       } catch {
@@ -159,7 +161,7 @@ final class ThreadsOAuthCallbackController
         button.textContent = 'Copy failed — press to select';
         status.textContent = original;
         const field = document.createElement('input');
-        field.value = button.dataset.url;
+        field.value = callbackUrl();
         field.readOnly = true;
         field.style.cssText = 'width:100%;margin-top:1rem;padding:.6rem;font-family:ui-monospace,monospace;font-size:.8rem';
         button.after(field);
