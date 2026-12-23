@@ -7,20 +7,21 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Twig\Environment;
 
 /**
- * Public landing page for the Threads OAuth `redirect_uri`. Confirms the
- * grant and offers the callback URL for copying, so the maintainer can paste
- * it into the bootstrap CLI that performs the actual exchange.
+ * Landing page for the Threads OAuth `redirect_uri`.
  *
- * Mirrors TikTokOAuthCallbackController. Neither the `code` nor the `state`
- * reaches the rendered page: the browser reads the address bar for the copy,
- * so a screen recording and the page source hold nothing single-use. The page
- * sets `Cache-Control: no-store`, and missing or invalid parameters return
- * RFC 7807 problem+json.
+ * The template renders nothing from the request: the browser reads the
+ * callback URL from its own address bar, so neither the `code` nor the
+ * `state` appears in the response.
  */
 final class ThreadsOAuthCallbackController
 {
+    public function __construct(private readonly Environment $twig)
+    {
+    }
+
     #[Route('/api/threads/oauth/callback', name: 'app_threads_oauth_callback', methods: ['GET'])]
     public function __invoke(Request $request): Response
     {
@@ -43,15 +44,14 @@ final class ThreadsOAuthCallbackController
             );
         }
 
-        // Threads appends "#_" to the redirect. A fragment never reaches the
-        // server, so the code below is already clean; the page says so because
-        // the address bar still shows it to whoever copies from there.
-        $html = $this->renderCallbackHtml();
-
-        return new Response($html, Response::HTTP_OK, [
-            'Content-Type'  => 'text/html; charset=utf-8',
-            'Cache-Control' => 'no-store',
-        ]);
+        return new Response(
+            $this->twig->render('threads/oauth-callback.html.twig'),
+            Response::HTTP_OK,
+            [
+                'Content-Type'  => 'text/html; charset=utf-8',
+                'Cache-Control' => 'no-store',
+            ],
+        );
     }
 
     private function stringOrNull(mixed $value): ?string
@@ -78,101 +78,5 @@ final class ThreadsOAuthCallbackController
                 'Cache-Control' => 'no-store',
             ],
         );
-    }
-
-    /**
-     * Renders no part of the callback: the browser already holds the URL, so
-     * the page reads it from the address bar when the button is pressed.
-     */
-    private function renderCallbackHtml(): string
-    {
-        return <<<HTML
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Threads authorization granted</title>
-  <meta name="robots" content="noindex" />
-  <style>
-    :root { color-scheme: light dark; }
-    * { box-sizing: border-box; }
-    body {
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-      display: grid; place-items: center; min-height: 100svh; margin: 0;
-      padding: 1.5rem; background: #f6f7f9; color: #15202b;
-    }
-    main {
-      background: #fff; border-radius: 14px; padding: 2.25rem 2rem;
-      box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 28px rgba(0,0,0,.08);
-      max-width: 30rem; width: 100%; text-align: center;
-    }
-    .mark {
-      width: 3rem; height: 3rem; border-radius: 50%; margin: 0 auto 1.25rem;
-      background: #006663; display: grid; place-items: center;
-    }
-    .mark svg { width: 1.5rem; height: 1.5rem; stroke: #fff; fill: none; stroke-width: 2.5; }
-    h1 { font-size: 1.3rem; margin: 0 0 .5rem; letter-spacing: -.01em; }
-    p { margin: 0 0 1.25rem; color: #4a5560; line-height: 1.5; font-size: .95rem; }
-    button {
-      font: inherit; font-weight: 600; cursor: pointer; width: 100%;
-      padding: .8rem 1rem; border-radius: 9px; border: 0;
-      background: #006663; color: #fff; transition: background .15s;
-    }
-    button:hover { background: #00807c; }
-    button:focus-visible { outline: 3px solid #00cdc7; outline-offset: 2px; }
-    .ref { font-size: .8rem; color: #71808e; margin: 1rem 0 0; }
-    code { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
-    @media (prefers-color-scheme: dark) {
-      body { background: #11161b; color: #e8edf2; }
-      main { background: #1a2129; box-shadow: none; }
-      p { color: #9fb0bf; }
-      .ref { color: #71808e; }
-    }
-  </style>
-</head>
-<body>
-  <main>
-    <div class="mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </div>
-    <h1>Authorization granted</h1>
-    <p>The Threads account approved this application. Copy the link below and
-       paste it back where the authorization was started.</p>
-    <button type="button" id="copy">Copy the callback link</button>
-    <p class="ref" id="status" role="status">Single-use, valid one hour</p>
-  </main>
-  <script>
-    const button = document.getElementById('copy');
-    const status = document.getElementById('status');
-    const original = status.textContent;
-
-    // Threads appends "#_"; a fragment never reached the server anyway, and
-    // the CLI does not want it.
-    const callbackUrl = () => location.href.replace(/#_?$/, '');
-
-    button.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(callbackUrl());
-        button.textContent = 'Copied';
-        status.textContent = 'The link is on your clipboard.';
-      } catch {
-        // A clipboard a browser refuses is not a dead end: offer the value.
-        button.textContent = 'Copy failed — press to select';
-        status.textContent = original;
-        const field = document.createElement('input');
-        field.value = callbackUrl();
-        field.readOnly = true;
-        field.style.cssText = 'width:100%;margin-top:1rem;padding:.6rem;font-family:ui-monospace,monospace;font-size:.8rem';
-        button.after(field);
-        field.select();
-      }
-
-      setTimeout(() => { button.textContent = 'Copy the callback link'; }, 4000);
-    });
-  </script>
-</body>
-</html>
-HTML;
     }
 }

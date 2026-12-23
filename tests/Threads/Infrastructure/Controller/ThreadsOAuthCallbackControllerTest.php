@@ -8,14 +8,21 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Twig\Environment;
+use Twig\Loader\FilesystemLoader;
 
 final class ThreadsOAuthCallbackControllerTest extends TestCase
 {
     private const CODE = 'AQIUGjwDAQgBtsNDXbnCgdjdK0p0123456789abcdef';
 
+    private static function twig(): Environment
+    {
+        return new Environment(new FilesystemLoader(__DIR__ . '/../../../../templates'));
+    }
+
     private function land(array $query): Response
     {
-        return (new ThreadsOAuthCallbackController())(
+        return (new ThreadsOAuthCallbackController(self::twig()))(
             Request::create('https://api.example.org/api/threads/oauth/callback', 'GET', $query),
         );
     }
