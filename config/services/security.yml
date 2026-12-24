@@ -121,6 +121,18 @@ services:
             $homepage: '@App\NewsReview\Domain\Homepage\HomepageStore'
             $frames:   '@App\NewsReview\Domain\Replay\RankingFrameStore'
 
+    # Dropping a cached reading addresses the keys the provider above wrote,
+    # through the same key class.
+    App\NewsReview\Domain\Cache\HighlightCacheStore: '@App\NewsReview\Infrastructure\Cache\RedisHighlightCacheStore'
+
+    App\NewsReview\Infrastructure\Cache\RedisHighlightCacheStore:
+        arguments:
+            $redis: '@App\Infrastructure\Cache\RedisCache'
+
+    App\NewsReview\Infrastructure\Console\BustHighlightsCacheCommand:
+        arguments:
+            $store: '@App\NewsReview\Domain\Cache\HighlightCacheStore'
+
     App\NewsReview\Infrastructure\ApiPlatform\Listener\HighlightsCacheHeaderListener:
         tags:
             - { name: kernel.event_subscriber }
