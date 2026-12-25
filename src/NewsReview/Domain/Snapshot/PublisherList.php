@@ -20,10 +20,8 @@ enum PublisherList: string
     case FrenchAndCoopMedias = 'fr-coop-medias';
 
     /**
-     * This list's identifier on the wire. Opaque and stable: it says which
-     * reading is wanted and nothing about how that reading is assembled, so a
-     * list's membership, its label and the Bluesky lists behind it can all
-     * change without the identifier moving.
+     * This list's identifier on the wire: opaque, and stable across any change
+     * of label, membership or underlying Bluesky list.
      */
     public function uid(): string
     {
