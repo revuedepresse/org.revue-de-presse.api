@@ -104,6 +104,11 @@ services:
         tags:
             - { name: 'api_platform.state_provider' }
 
+    # Every list this API serves, so a client discovers them.
+    App\NewsReview\Infrastructure\ApiPlatform\State\PublisherListCollectionProvider:
+        tags:
+            - { name: 'api_platform.state_provider' }
+
     App\NewsReview\Infrastructure\Console\WarmHomepageCommand:
         arguments:
             $reader:     '@App\NewsReview\Domain\Snapshot\SnapshotReader'
