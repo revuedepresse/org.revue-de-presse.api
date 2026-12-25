@@ -15,7 +15,7 @@ framework:
             cache_pool: cache.rate_limiter
         highlights:
             policy: 'sliding_window'
-            limit: 60
+            limit: 300
             interval: '1 minute'
             cache_pool: cache.rate_limiter
         docs:
