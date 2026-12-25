@@ -50,3 +50,6 @@ public/graphs
 *.tar.gz
 
 .phpunit.cache
+
+# Production data, synced at runtime: never source.
+/shared/publications/

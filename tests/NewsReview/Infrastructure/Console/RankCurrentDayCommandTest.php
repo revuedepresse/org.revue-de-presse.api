@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Tests\NewsReview\Infrastructure\Console;
 
+use App\NewsReview\Domain\Snapshot\PublisherList;
 use App\Tests\NewsReview\Infrastructure\Snapshot\PublisherListUrisFixture;
 use App\NewsReview\Domain\EndOfDay\EndOfDayRebuilder;
 use App\NewsReview\Infrastructure\Console\RankCurrentDayCommand;
@@ -101,17 +102,18 @@ final class RankCurrentDayCommandTest extends TestCase
     }
 
     /**
-     * Three lists, so three homepages, and they do not fill at the same rate:
-     * each is answered on its own.
+     * One homepage per list, and they do not fill at the same rate: each is
+     * answered on its own. Driven off the enum, so a list added later is
+     * covered here without anyone remembering to add it.
      */
-    public function test_reports_what_each_of_the_three_homepages_would_show(): void
+    public function test_reports_what_each_homepage_would_show(): void
     {
         $tester = $this->tester(['at://steady.example/1' => 5]);
         $tester->execute(['--day' => self::DAY, '--as-of' => self::DAY . ' 12:00']);
         $display = $tester->getDisplay();
 
-        foreach (['fr', 'coop-medias', 'fr-coop-medias'] as $list) {
-            self::assertStringContainsString($list, $display);
+        foreach (PublisherList::cases() as $list) {
+            self::assertStringContainsString($list->value, $display);
         }
 
         self::assertStringContainsString('would show', $display);

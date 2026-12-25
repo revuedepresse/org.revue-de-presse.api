@@ -8,6 +8,8 @@ parameters:
         fr-coop-medias:
             - 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3lbcwg7qq3z2h'
             - 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3mymhj5akx32w'
+        us:
+            - 'at://did:plc:hsvsr3edhbdymtjrg5cifbce/app.bsky.graph.list/3n5itg2z2kk2b'
 
 services:
     _defaults:

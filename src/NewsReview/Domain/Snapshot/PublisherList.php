@@ -18,6 +18,7 @@ enum PublisherList: string
     case CoopMedias = 'coop-medias';
     // Members of either list, each post counted once.
     case FrenchAndCoopMedias = 'fr-coop-medias';
+    case UsMedia = 'us';
 
     /**
      * This list's identifier on the wire: opaque, and stable across any change
@@ -29,6 +30,7 @@ enum PublisherList: string
             self::FrenchMedia => 'dbde0e4b-0635-44a6-a7ed-9968b32beb42',
             self::CoopMedias => 'fa641b2b-b947-44af-9c81-cc6048fcd841',
             self::FrenchAndCoopMedias => '143e7a63-8872-4c0d-8482-bdd1f6c60d45',
+            self::UsMedia => 'd755564c-d900-4ae7-b497-12382df396d1',
         };
     }
 
