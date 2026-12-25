@@ -60,7 +60,7 @@ final class HighlightCollectionProvider implements ProviderInterface
         $live = $this->isDayInProgress($params);
         // A running day and a settled one are never the same reading, so they
         // never share a key: the live one expires with the page's own pace.
-        $key = ($live ? 'highlights:live:' : 'highlights:items:') . HighlightCacheKey::from($params);
+        $key = $live ? HighlightCacheKey::live($params) : HighlightCacheKey::settled($params);
 
         try {
             $client = $this->redis->getClient();

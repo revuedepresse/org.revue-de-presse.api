@@ -8,6 +8,28 @@ use App\NewsReview\Domain\Snapshot\Ranking;
 
 final class HighlightCacheKey
 {
+    /**
+     * A running day and a settled one are never the same reading, so they
+     * never share a keyspace. Both prefixes live here rather than where the
+     * endpoint writes them, because dropping a reading means addressing the
+     * same key the endpoint wrote.
+     */
+    public const SETTLED_PREFIX = 'highlights:items:';
+    public const LIVE_PREFIX = 'highlights:live:';
+
+    /** Every keyspace a reading of the endpoint can be cached in. */
+    public const PREFIXES = [self::SETTLED_PREFIX, self::LIVE_PREFIX];
+
+    public static function settled(array $queryParams): string
+    {
+        return self::SETTLED_PREFIX . self::from($queryParams);
+    }
+
+    public static function live(array $queryParams): string
+    {
+        return self::LIVE_PREFIX . self::from($queryParams);
+    }
+
     public static function from(array $queryParams): string
     {
         $parts = [
