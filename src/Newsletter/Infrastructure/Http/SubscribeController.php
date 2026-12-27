@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Newsletter\Infrastructure\Http;
 
 use App\Newsletter\Domain\Service\SubscriberEnroller;
+use App\Newsletter\Domain\Service\PublishedEditions;
 use App\Newsletter\Domain\ValueObject\Edition;
 use App\Newsletter\Domain\ValueObject\EmailAddress;
 use App\Newsletter\Domain\ValueObject\InvalidEdition;
@@ -35,6 +36,7 @@ final class SubscribeController extends AbstractController
         private readonly string $signupUrl,
         private readonly NewsletterConfig $config,
         private readonly string $signupUrlEn,
+        private readonly PublishedEditions $publishedEditions,
     ) {}
 
     #[Route('/subscribe', name: 'newsletter_subscribe_form', methods: ['GET'])]
@@ -62,6 +64,12 @@ final class SubscribeController extends AbstractController
             // fr, coop-medias, fr-coop-medias or both; without one, the French media letter.
             $editions = Edition::listFromForm($request->request->all()['edition'] ?? null);
         } catch (InvalidEdition) {
+            return $this->renderResponse('newsletter/subscribe-unavailable.html.twig', 422, $language);
+        }
+
+        // An edition that is merged but not published takes no subscriber: a
+        // confirmation would promise a letter this installation will not send.
+        if ($this->publishedEditions->only($editions) !== $editions) {
             return $this->renderResponse('newsletter/subscribe-unavailable.html.twig', 422, $language);
         }
 
