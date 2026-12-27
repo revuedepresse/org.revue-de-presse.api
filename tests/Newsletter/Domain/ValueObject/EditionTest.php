@@ -77,6 +77,27 @@ final class EditionTest extends TestCase
         }
     }
 
+    /**
+     * The site serves no /fr-FR address until its edition-prefix work
+     * deploys, and these variables are set nowhere, so a default naming one
+     * is a live 404 in a letter already sent. This fails the moment any
+     * French address the API emits is moved forward again.
+     */
+    public function test_no_french_address_claims_the_prefix_before_the_site_serves_it(): void
+    {
+        foreach (Edition::cases() as $edition) {
+            if ($edition->language() === 'en') {
+                continue;
+            }
+
+            self::assertStringNotContainsString(
+                '/fr-FR',
+                $edition->siteUrl(),
+                sprintf('%s links readers at an address the site does not serve yet', $edition->value),
+            );
+        }
+    }
+
     public function test_an_unknown_edition_is_refused(): void
     {
         $this->expectException(InvalidEdition::class);

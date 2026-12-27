@@ -93,11 +93,20 @@ enum Edition: string
     }
 
     /** What the letter calls the site it came from, and where that is. */
+    /**
+     * Where the letter sends a reader for the full review.
+     *
+     * The French editions link to the site root, not to /fr-FR: the root
+     * answers today and redirects to the prefixed address once the site's
+     * edition-prefix work ships, so it is right on both sides of that
+     * deploy. The US edition has no unprefixed address to fall back on and
+     * needs none — it ships with its own prefix.
+     */
     public function siteUrl(): string
     {
         return $this->language() === 'en'
             ? 'https://revue-de-presse.org/en-US'
-            : 'https://revue-de-presse.org/fr-FR';
+            : 'https://revue-de-presse.org';
     }
 
     public function fullReviewInvitation(): string
