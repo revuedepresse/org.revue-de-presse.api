@@ -63,9 +63,15 @@ final class EditionTest extends TestCase
     // same value the snapshots do.
     public function test_every_edition_names_a_publisher_list(): void
     {
+        $lists = array_map(
+            static fn (PublisherList $list): string => $list->value,
+            PublisherList::cases(),
+        );
+
         foreach (Edition::cases() as $edition) {
-            self::assertNotNull(
-                PublisherList::tryFrom($edition->value),
+            self::assertContains(
+                $edition->value,
+                $lists,
                 sprintf('%s names no publisher list', $edition->value),
             );
         }

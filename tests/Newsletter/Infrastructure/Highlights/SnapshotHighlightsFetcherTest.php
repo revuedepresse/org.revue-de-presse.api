@@ -52,7 +52,10 @@ final class SnapshotHighlightsFetcherTest extends TestCase
         $views = (new SnapshotHighlightsFetcher($reader))
             ->fetchTop10(new \DateTimeImmutable('2026-12-26'), Edition::UsMedia);
 
-        self::assertSame([PublisherList::UsMedia], array_unique($asked));
+        self::assertSame(
+            ['us'],
+            array_unique(array_map(static fn (PublisherList $list): string => $list->value, $asked)),
+        );
         self::assertCount(1, $views);
         // December, not décembre.
         self::assertStringContainsString('December', $views[0]->date);
@@ -81,7 +84,10 @@ final class SnapshotHighlightsFetcherTest extends TestCase
         $views = (new SnapshotHighlightsFetcher($reader))
             ->fetchTop10(new \DateTimeImmutable('2026-12-26'), Edition::CoopMedias);
 
-        self::assertSame([PublisherList::CoopMedias], array_unique($asked));
+        self::assertSame(
+            ['coop-medias'],
+            array_unique(array_map(static fn (PublisherList $list): string => $list->value, $asked)),
+        );
         self::assertStringContainsString('décembre', $views[0]->date);
     }
 
