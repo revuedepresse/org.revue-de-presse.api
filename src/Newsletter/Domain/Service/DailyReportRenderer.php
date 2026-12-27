@@ -20,22 +20,29 @@ final class DailyReportRenderer
      */
     public function render(Subscriber $recipient, array $highlights, \DateTimeImmutable $date): Email
     {
-        $dateFr = $this->formatDateFr($date);
-        $unsubUrl = $this->config->unsubscribeUrl($recipient->unsubToken()->value());
+        $edition = $recipient->edition();
+        $spelledDate = $this->formatDate($date, $edition->locale());
+        $unsubUrl = $this->config->unsubscribeUrlInLanguage($edition->language(), $recipient->unsubToken()->value());
 
         $email = (new TemplatedEmail())
             ->from(new Address($this->config->fromEmail, $this->config->fromName))
             ->to(new Address($recipient->email()->unmask()))
-            ->subject($recipient->edition()->subject($dateFr))
+            ->subject($edition->subject($spelledDate))
             ->htmlTemplate('newsletter/daily-report.html.twig')
             ->textTemplate('newsletter/daily-report.text.twig')
             ->context([
-                'date_fr'        => $dateFr,
-                'highlights'     => $highlights,
+                'date'            => $spelledDate,
+                'highlights'      => $highlights,
                 'unsubscribe_url' => $unsubUrl,
-                'subject'        => $recipient->edition()->subject($dateFr),
-                'publishers'     => $recipient->edition()->publishers(),
-                'newsletter_name' => $recipient->edition()->newsletterName(),
+                'subject'         => $edition->subject($spelledDate),
+                'newsletter_name' => $edition->newsletterName(),
+                'language'        => $edition->language(),
+                'headline'        => $edition->headline($spelledDate),
+                'full_review'     => $edition->fullReviewInvitation(),
+                'site_url'        => $edition->siteUrl(),
+                'subscription_notice' => $edition->subscriptionNotice(),
+                'unsubscribe_label'   => $edition->unsubscribeLabel(),
+                'unsubscribe_line'    => $edition->unsubscribeLine($unsubUrl),
             ]);
 
         $email->getHeaders()->addTextHeader('List-Unsubscribe', sprintf('<%s>', $unsubUrl));
@@ -52,9 +59,9 @@ final class DailyReportRenderer
         return $email;
     }
 
-    private function formatDateFr(\DateTimeImmutable $date): string
+    private function formatDate(\DateTimeImmutable $date, string $locale): string
     {
-        $fmt = new \IntlDateFormatter('fr_FR', \IntlDateFormatter::LONG, \IntlDateFormatter::NONE, $this->config->timezone);
+        $fmt = new \IntlDateFormatter($locale, \IntlDateFormatter::LONG, \IntlDateFormatter::NONE, $this->config->timezone);
         return $fmt->format($date);
     }
 }

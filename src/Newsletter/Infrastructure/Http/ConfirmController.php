@@ -31,12 +31,15 @@ final class ConfirmController extends AbstractController
             $confirmed = $confirmed || $result !== ConfirmationResult::InvalidOrExpired;
         }
 
-        return $this->renderResponse($confirmed ? 'newsletter/confirmed.html.twig' : 'newsletter/confirm-failed.html.twig');
+        return $this->renderResponse(
+            $confirmed ? 'newsletter/confirmed.html.twig' : 'newsletter/confirm-failed.html.twig',
+            PageLanguage::ofLink($request),
+        );
     }
 
-    private function renderResponse(string $template): Response
+    private function renderResponse(string $template, string $language = PageLanguage::DEFAULT): Response
     {
-        $response = $this->render($template);
+        $response = $this->render($template, ['language' => $language]);
         $response->headers->set('Referrer-Policy', 'no-referrer');
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         return $response;

@@ -10,7 +10,7 @@ final class HighlightView
         public readonly string $screen_name,
         public readonly ?string $avatar_url,
         public readonly string $text,
-        public readonly string $date_fr,
+        public readonly string $date,
         public readonly int $reposts,
         public readonly int $likes,
         public readonly string $url,

@@ -34,6 +34,7 @@ final class SubscribeController extends AbstractController
     public function __construct(
         private readonly string $signupUrl,
         private readonly NewsletterConfig $config,
+        private readonly string $signupUrlEn,
     ) {}
 
     #[Route('/subscribe', name: 'newsletter_subscribe_form', methods: ['GET'])]
@@ -50,32 +51,34 @@ final class SubscribeController extends AbstractController
         RateLimiterFactory $newsletterSubscribeEmailLimiter,
         LoggerInterface $newsletterLogger,
     ): Response {
+        $language = PageLanguage::ofSubmittedEdition($request);
+
         // Hidden field humans never fill in.
         if (trim((string) $request->request->get('website', '')) !== '') {
-            return $this->renderResponse('newsletter/subscribe-pending.html.twig');
+            return $this->renderResponse('newsletter/subscribe-pending.html.twig', 200, $language);
         }
 
         try {
             // fr, coop-medias, fr-coop-medias or both; without one, the French media letter.
             $editions = Edition::listFromForm($request->request->all()['edition'] ?? null);
         } catch (InvalidEdition) {
-            return $this->renderResponse('newsletter/subscribe-unavailable.html.twig', 422);
+            return $this->renderResponse('newsletter/subscribe-unavailable.html.twig', 422, $language);
         }
 
         try {
             $email = EmailAddress::fromString((string) $request->request->get('email', ''));
         } catch (InvalidEmailAddress) {
-            return $this->renderResponse('newsletter/subscribe-invalid.html.twig', 422);
+            return $this->renderResponse('newsletter/subscribe-invalid.html.twig', 422, $language);
         }
 
         if ($email->hasReservedDomain()) {
-            return $this->renderResponse('newsletter/subscribe-invalid.html.twig', 422);
+            return $this->renderResponse('newsletter/subscribe-invalid.html.twig', 422, $language);
         }
 
         // Caps confirmation mails per address so the form cannot be used to
         // flood someone else's inbox from many IPs.
         if (!$newsletterSubscribeEmailLimiter->create($email->hash())->consume()->isAccepted()) {
-            return $this->renderResponse('newsletter/subscribe-pending.html.twig');
+            return $this->renderResponse('newsletter/subscribe-pending.html.twig', 200, $language);
         }
 
         $tokensByEdition = [];
@@ -90,17 +93,19 @@ final class SubscribeController extends AbstractController
                 $confirmationMailer->sendForEditions($email, $tokensByEdition);
             } catch (TransportExceptionInterface $e) {
                 $newsletterLogger->error('newsletter confirmation send failed', ['email' => (string) $email, 'error' => $e->getMessage()]);
-                return $this->renderResponse('newsletter/subscribe-failed.html.twig', 503);
+                return $this->renderResponse('newsletter/subscribe-failed.html.twig', 503, $language);
             }
         }
 
-        return $this->renderResponse('newsletter/subscribe-pending.html.twig');
+        return $this->renderResponse('newsletter/subscribe-pending.html.twig', 200, $language);
     }
 
-    private function renderResponse(string $template, int $status = 200): Response
+    private function renderResponse(string $template, int $status = 200, string $language = PageLanguage::DEFAULT): Response
     {
         $response = $this->render($template, [
             'confirm_ttl_days' => intdiv($this->config->confirmTtlHours + 23, 24),
+            'language' => $language,
+            'signup_url' => $language === 'en' ? $this->signupUrlEn : $this->signupUrl,
         ]);
         $response->setStatusCode($status);
         $response->headers->set('Referrer-Policy', 'no-referrer');

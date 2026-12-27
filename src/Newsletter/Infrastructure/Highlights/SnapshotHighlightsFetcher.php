@@ -33,7 +33,7 @@ final class SnapshotHighlightsFetcher implements DailyHighlightsSource
                 screen_name: (string) ($row['screen_name'] ?? $row['screenName'] ?? ''),
                 avatar_url: $row['avatar_url'] ?? $row['avatarUrl'] ?? null,
                 text: $this->cleanText((string) ($row['text'] ?? '')),
-                date_fr: $this->formatPublishedAt($row, $date),
+                date: $this->formatPublishedAt($row, $date, $edition->locale()),
                 reposts: (int) ($row['reposts'] ?? 0),
                 likes: (int) ($row['likes'] ?? 0),
                 url: $this->postUrl($row),
@@ -75,7 +75,7 @@ final class SnapshotHighlightsFetcher implements DailyHighlightsSource
      *
      * @param array<string, mixed> $row
      */
-    private function formatPublishedAt(array $row, \DateTimeImmutable $fallback): string
+    private function formatPublishedAt(array $row, \DateTimeImmutable $fallback, string $locale): string
     {
         $raw = $row['publicationDateTime'] ?? $row['date'] ?? null;
         $at  = $fallback;
@@ -88,7 +88,7 @@ final class SnapshotHighlightsFetcher implements DailyHighlightsSource
         }
 
         $fmt = new \IntlDateFormatter(
-            'fr_FR',
+            $locale,
             \IntlDateFormatter::LONG,
             is_string($raw) && $raw !== '' ? \IntlDateFormatter::SHORT : \IntlDateFormatter::NONE,
         );

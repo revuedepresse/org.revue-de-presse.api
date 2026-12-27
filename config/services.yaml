@@ -107,6 +107,7 @@ services:
     App\Newsletter\Infrastructure\Http\SubscribeController:
         arguments:
             $signupUrl: '%env(NEWSLETTER_SIGNUP_URL)%'
+            $signupUrlEn: '%env(NEWSLETTER_SIGNUP_URL_EN)%'
         tags: ['controller.service_arguments']
 
     App\Newsletter\Infrastructure\Mail\ConfirmationMailer: ~

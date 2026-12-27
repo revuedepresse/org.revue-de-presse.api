@@ -36,8 +36,32 @@ final class NewsletterConfig
         return $others === [] ? $url : $url . '?' . http_build_query(['and' => implode(',', $others)]);
     }
 
+    /**
+     * The same address, saying which language the page should answer in. A
+     * letter's links carry it because a token tells the page nothing about it.
+     */
+    public function confirmUrlInLanguage(string $language, string $token, string ...$others): string
+    {
+        return self::withLanguage($this->confirmUrl($token, ...$others), $language);
+    }
+
     public function unsubscribeUrl(string $token): string
     {
         return rtrim($this->baseUrl, '/') . '/newsletter/unsubscribe/' . $token;
+    }
+
+    public function unsubscribeUrlInLanguage(string $language, string $token): string
+    {
+        return self::withLanguage($this->unsubscribeUrl($token), $language);
+    }
+
+    /** French is what a link with no language means, as everywhere else. */
+    private static function withLanguage(string $url, string $language): string
+    {
+        if ($language === 'fr') {
+            return $url;
+        }
+
+        return $url . (str_contains($url, '?') ? '&' : '?') . http_build_query(['lang' => $language]);
     }
 }

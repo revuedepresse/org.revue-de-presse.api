@@ -1,12 +1,11 @@
 {% apply inline_css(source('newsletter/_styles/design-tokens.html.twig')) %}
-<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"></head><body>
+<!DOCTYPE html><html lang="{{ language|default('fr') }}"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"></head><body>
 <table role="presentation" class="wrap" width="100%">
   <tr><td class="brand-header">{% include 'newsletter/_partials/brand-header.html.twig' %}</td></tr>
   <tr><td style="padding:16px">
     <form method="post" action="">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token('newsletter-unsubscribe') }}">
-      <p>Confirmez votre désabonnement de la lettre quotidienne :</p>
-      <button type="submit" style="background:#006663;color:#fff;border:0;border-radius:8px;padding:12px 24px;font-size:16px;cursor:pointer">Me désabonner</button>
+      {% include 'newsletter/_body/unsubscribe-confirm.' ~ language|default('fr') ~ '.html.twig' %}
     </form>
   </td></tr>
 </table></body></html>

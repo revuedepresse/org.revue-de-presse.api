@@ -16,9 +16,9 @@ use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 final class UnsubscribeController extends AbstractController
 {
     #[Route('/unsubscribe/{token}', name: 'newsletter_unsubscribe_form', methods: ['GET'])]
-    public function form(string $token): Response
+    public function form(string $token, Request $request): Response
     {
-        return $this->renderResponse('newsletter/unsubscribe-confirm.html.twig');
+        return $this->renderResponse('newsletter/unsubscribe-confirm.html.twig', 200, PageLanguage::ofLink($request));
     }
 
     #[Route('/unsubscribe/{token}', name: 'newsletter_unsubscribe_post', methods: ['POST'])]
@@ -36,23 +36,23 @@ final class UnsubscribeController extends AbstractController
         if (!$isOneClick) {
             $submitted = (string) $request->request->get('_csrf_token', '');
             if (!$csrf->isTokenValid(new CsrfToken('newsletter-unsubscribe', $submitted))) {
-                return $this->renderResponse('newsletter/confirm-failed.html.twig', 200);
+                return $this->renderResponse('newsletter/confirm-failed.html.twig', 200, PageLanguage::ofLink($request));
             }
         }
 
         try {
             $opaque = OpaqueToken::fromString($token);
         } catch (InvalidOpaqueToken) {
-            return $this->renderResponse('newsletter/confirm-failed.html.twig');
+            return $this->renderResponse('newsletter/confirm-failed.html.twig', 200, PageLanguage::ofLink($request));
         }
 
         $service->unsubscribe($opaque);
-        return $this->renderResponse('newsletter/unsubscribed.html.twig');
+        return $this->renderResponse('newsletter/unsubscribed.html.twig', 200, PageLanguage::ofLink($request));
     }
 
-    private function renderResponse(string $template, int $status = 200): Response
+    private function renderResponse(string $template, int $status = 200, string $language = PageLanguage::DEFAULT): Response
     {
-        $response = $this->render($template);
+        $response = $this->render($template, ['language' => $language]);
         $response->setStatusCode($status);
         $response->headers->set('Referrer-Policy', 'no-referrer');
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');

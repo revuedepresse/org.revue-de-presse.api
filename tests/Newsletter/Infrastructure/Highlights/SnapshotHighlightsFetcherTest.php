@@ -30,6 +30,61 @@ final class SnapshotHighlightsFetcherTest extends TestCase
         self::assertSame('pub1', $views[0]->screen_name);
     }
 
+    public function test_the_us_edition_reads_the_us_list_and_dates_it_in_english(): void
+    {
+        $asked = [];
+        $reader = new class($asked) implements SnapshotReader {
+            /** @param array<int, PublisherList> $asked */
+            public function __construct(private array &$asked) {}
+
+            public function read(string $date, PublisherList $list = PublisherList::FrenchMedia, Ranking $ranking = Ranking::FirstSighting): array {
+                $this->asked[] = $list;
+
+                return [[
+                    'screen_name' => 'nytimes.com',
+                    'text' => 'A headline',
+                    'publicationDateTime' => '2026-12-26T14:05:00+00:00',
+                    'reposts' => 7, 'likes' => 9, 'url' => 'https://x/1',
+                ]];
+            }
+        };
+
+        $views = (new SnapshotHighlightsFetcher($reader))
+            ->fetchTop10(new \DateTimeImmutable('2026-12-26'), Edition::UsMedia);
+
+        self::assertSame([PublisherList::UsMedia], array_unique($asked));
+        self::assertCount(1, $views);
+        // December, not décembre.
+        self::assertStringContainsString('December', $views[0]->date);
+        self::assertStringNotContainsString('décembre', $views[0]->date);
+    }
+
+    public function test_a_french_edition_still_reads_its_own_list_in_french(): void
+    {
+        $asked = [];
+        $reader = new class($asked) implements SnapshotReader {
+            /** @param array<int, PublisherList> $asked */
+            public function __construct(private array &$asked) {}
+
+            public function read(string $date, PublisherList $list = PublisherList::FrenchMedia, Ranking $ranking = Ranking::FirstSighting): array {
+                $this->asked[] = $list;
+
+                return [[
+                    'screen_name' => 'lemonde.fr',
+                    'text' => 'Un titre',
+                    'publicationDateTime' => '2026-12-26T14:05:00+00:00',
+                    'reposts' => 7, 'likes' => 9, 'url' => 'https://x/1',
+                ]];
+            }
+        };
+
+        $views = (new SnapshotHighlightsFetcher($reader))
+            ->fetchTop10(new \DateTimeImmutable('2026-12-26'), Edition::CoopMedias);
+
+        self::assertSame([PublisherList::CoopMedias], array_unique($asked));
+        self::assertStringContainsString('décembre', $views[0]->date);
+    }
+
     public function test_runs_text_through_the_canonical_cleaner(): void
     {
         // Smoke test that the fetcher delegates text normalisation to
@@ -133,9 +188,9 @@ final class SnapshotHighlightsFetcherTest extends TestCase
 
         $views = (new SnapshotHighlightsFetcher($reader))->fetchTop10(new \DateTimeImmutable('2026-07-24'));
 
-        self::assertNotSame($views[0]->date_fr, $views[1]->date_fr);
-        self::assertStringContainsString('11:15', $views[0]->date_fr);
-        self::assertStringContainsString('15:23', $views[1]->date_fr);
+        self::assertNotSame($views[0]->date, $views[1]->date);
+        self::assertStringContainsString('11:15', $views[0]->date);
+        self::assertStringContainsString('15:23', $views[1]->date);
     }
 
     public function test_a_row_without_a_usable_link_renders_no_anchor(): void
