@@ -216,7 +216,7 @@ final class SubscribeControllerTest extends WebTestCase
         $client = $this->client();
         $client->request('GET', '/newsletter/subscribe');
 
-        self::assertResponseRedirects('https://revue-de-presse.org/fr-FR/lettre-quotidienne');
+        self::assertResponseRedirects('https://revue-de-presse.org/lettre-quotidienne');
     }
 
     private function client(): KernelBrowser
