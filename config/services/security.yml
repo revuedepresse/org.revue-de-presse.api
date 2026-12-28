@@ -123,6 +123,23 @@ services:
         arguments:
             $connection: '@doctrine.dbal.default_connection'
 
+    App\NewsReview\Infrastructure\Database\DbalVettedAccountStore:
+        arguments:
+            $connection: '@doctrine.dbal.default_connection'
+
+    # The accounts a caption may name, and what a vetting run concluded.
+    App\NewsReview\Infrastructure\ApiPlatform\State\VettedAccountCollectionProvider:
+        arguments:
+            $store: '@App\NewsReview\Infrastructure\Database\DbalVettedAccountStore'
+        tags:
+            - { name: 'api_platform.state_provider' }
+
+    App\NewsReview\Infrastructure\ApiPlatform\State\VettedAccountProcessor:
+        arguments:
+            $store: '@App\NewsReview\Infrastructure\Database\DbalVettedAccountStore'
+        tags:
+            - { name: 'api_platform.state_processor' }
+
     App\NewsReview\Infrastructure\Console\RecordRankingFrameCommand:
         arguments:
             $homepage: '@App\NewsReview\Domain\Homepage\HomepageStore'
