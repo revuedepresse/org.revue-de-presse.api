@@ -174,6 +174,43 @@ final class SubscribeControllerTest extends WebTestCase
         self::assertNull($this->find('alice@revue-de-presse.org'));
     }
 
+    public function test_a_us_sign_up_is_answered_in_english(): void
+    {
+        $client = $this->client();
+        $client->request('POST', '/newsletter/subscribe', ['email' => 'reader@revue-de-presse.org', 'edition' => 'us']);
+
+        $html = (string) $client->getResponse()->getContent();
+
+        self::assertStringContainsString('Confirm your email address', $html);
+        self::assertStringContainsString('lang="en"', $html);
+        self::assertStringContainsString('/en-US/daily-newsletter', $html);
+        self::assertStringNotContainsString('Confirmez votre adresse', $html);
+    }
+
+    public function test_a_french_sign_up_is_still_answered_in_french(): void
+    {
+        $client = $this->client();
+        $client->request('POST', '/newsletter/subscribe', ['email' => 'lecteur@revue-de-presse.org', 'edition' => 'fr']);
+
+        $html = (string) $client->getResponse()->getContent();
+
+        self::assertStringContainsString('Confirmez votre adresse e-mail', $html);
+        self::assertStringContainsString('lang="fr"', $html);
+    }
+
+    // An address that cannot be read still gets an answer it can read.
+    public function test_an_invalid_us_address_is_refused_in_english(): void
+    {
+        $client = $this->client();
+        $client->request('POST', '/newsletter/subscribe', ['email' => 'not-an-address', 'edition' => 'us']);
+
+        $html = (string) $client->getResponse()->getContent();
+
+        self::assertSame(422, $client->getResponse()->getStatusCode());
+        self::assertStringContainsString('does not look valid', $html);
+        self::assertStringNotContainsString('ne semble pas valide', $html);
+    }
+
     public function test_get_redirects_to_the_signup_page(): void
     {
         $client = $this->client();

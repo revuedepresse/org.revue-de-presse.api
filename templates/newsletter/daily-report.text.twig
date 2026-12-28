@@ -1,16 +1,16 @@
 {{ subject }}
 
-Top 10 des publications {{ publishers }} les plus relayées sur Bluesky le {{ date_fr }} :
+{{ headline }}
 
 {% for h in highlights %}
 {{ h.rank }}. {{ h.screen_name }}
 {% if h.text %}    {{ h.text }}
-{% endif %}    {{ h.date_fr }} · {{ h.reposts }} reposts · {{ h.likes }} likes
+{% endif %}    {{ h.date }} · {{ h.reposts }} reposts · {{ h.likes }} likes
 {% if h.url %}    {{ h.url }}
 {% endif %}
 
 {% endfor %}
-Voir la revue de presse complète : https://revue-de-presse.org
+{{ full_review }} {{ site_url }}
 
-Vous recevez ce courriel parce que vous êtes abonné·e à {{ newsletter_name|raw }}.
-Se désabonner : {{ unsubscribe_url }}
+{{ subscription_notice|raw }}
+{{ unsubscribe_line }}

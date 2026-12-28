@@ -33,16 +33,21 @@ final class ConfirmationMailer
         $names = array_map(static fn(array $pair): string => $pair[0]->newsletterName(), $tokensByEdition);
         $tokens = array_map(static fn(array $pair): string => $pair[1], $tokensByEdition);
 
+        // The language of what was asked for: a sign-up form offers the
+        // editions of one edition's site, so these agree in practice.
+        $spokenIn = $tokensByEdition[0][0];
+
         $msg = (new TemplatedEmail())
             ->from(new Address($this->config->fromEmail, $this->config->fromName))
             ->to(new Address($email->unmask()))
-            ->subject('Confirmez votre adresse e-mail — Revue de presse')
+            ->subject($spokenIn->confirmationSubject())
             ->htmlTemplate('newsletter/confirm-email.html.twig')
             ->textTemplate('newsletter/confirm-email.text.twig')
             ->context([
-                'confirm_url' => $this->config->confirmUrl(...$tokens),
+                'confirm_url' => $this->config->confirmUrlInLanguage($spokenIn->language(), ...$tokens),
                 'confirm_ttl_days' => intdiv($this->config->confirmTtlHours + 23, 24),
-                'newsletter_name' => implode(' et ', $names),
+                'newsletter_name' => implode($spokenIn->conjunction(), $names),
+                'language' => $spokenIn->language(),
             ]);
 
         // Why this message exists, for whoever reads the delivery record

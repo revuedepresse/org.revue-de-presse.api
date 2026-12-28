@@ -23,7 +23,7 @@ final class PreviewFixtures
                 screen_name: $samples[$i],
                 avatar_url: null,
                 text: 'Sample headline number ' . ($i + 1) . ' for the daily report preview.',
-                date_fr: \IntlDateFormatter::create('fr_FR', \IntlDateFormatter::LONG, \IntlDateFormatter::NONE)->format($date),
+                date: \IntlDateFormatter::create('fr_FR', \IntlDateFormatter::LONG, \IntlDateFormatter::NONE)->format($date),
                 reposts: 100 + $i * 7,
                 likes: 200 + $i * 13,
                 url: 'https://bsky.app/profile/' . $samples[$i] . '/post/preview-' . ($i + 1),

@@ -6,6 +6,7 @@ namespace App\Newsletter\Infrastructure\Console;
 use App\Newsletter\Domain\Repository\SubscriberRepository;
 use App\Newsletter\Domain\Service\DailyHighlightsSource;
 use App\Newsletter\Domain\Service\DailyReportRenderer;
+use App\Newsletter\Domain\Service\PublishedEditions;
 use App\Newsletter\Domain\ValueObject\Edition;
 use App\Newsletter\Domain\ValueObject\InvalidEdition;
 use App\Newsletter\Infrastructure\Config\NewsletterConfig;
@@ -33,13 +34,14 @@ final class SendDailyReportCommand extends Command
         private readonly LockFactory $newsletterLockFactory,
         private readonly ClockInterface $clock,
         private readonly LoggerInterface $logger,
+        private readonly PublishedEditions $publishedEditions,
     ) { parent::__construct(); }
 
     protected function configure(): void
     {
         $this->addOption('date', null, InputOption::VALUE_REQUIRED, 'YYYY-MM-DD (default: yesterday in configured TZ)');
         $this->addOption('dry-run', null, InputOption::VALUE_NONE);
-        $this->addOption('edition', null, InputOption::VALUE_REQUIRED, 'fr|coop-medias|fr-coop-medias (default: every edition)');
+        $this->addOption('edition', null, InputOption::VALUE_REQUIRED, 'fr|coop-medias|fr-coop-medias|us (default: every edition)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -52,12 +54,20 @@ final class SendDailyReportCommand extends Command
         $dateKey = $date->format('Y-m-d');
 
         try {
-            $editions = $input->getOption('edition') !== null
+            $asked = $input->getOption('edition') !== null
                 ? [Edition::fromForm($input->getOption('edition'))]
                 : Edition::cases();
         } catch (InvalidEdition $e) {
             $io->error($e->getMessage());
             return Command::INVALID;
+        }
+
+        $editions = $this->publishedEditions->only($asked);
+
+        $skippedEditions = array_filter($asked, static fn (Edition $e): bool => !in_array($e, $editions, true));
+
+        foreach ($skippedEditions as $skipped) {
+            $io->note(sprintf('%s is not published yet; skipping it.', $skipped->value));
         }
 
         // Each edition is sent on its own: one with no highlights or failed
