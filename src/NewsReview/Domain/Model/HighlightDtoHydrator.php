@@ -39,6 +39,7 @@ final class HighlightDtoHydrator
                     url:           (string) ($row['url'] ?? ''),
                     linkUrl:       isset($row['linkUrl']) ? (string) $row['linkUrl'] : null,
                     linkTitle:     isset($row['linkTitle']) ? (string) $row['linkTitle'] : null,
+                    illustrations: is_array($row['illustrations'] ?? null) ? $row['illustrations'] : [],
                 );
             },
             array_values($rows),
