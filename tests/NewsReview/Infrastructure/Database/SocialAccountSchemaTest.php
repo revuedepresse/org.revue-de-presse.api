@@ -17,14 +17,15 @@ final class SocialAccountSchemaTest extends TestCase
 {
     public function test_the_table_is_keyed_by_platform_and_publisher_handle(): void
     {
-        $sql = $this->postgresql('up');
-
         self::assertSame([
             'ALTER TABLE public.tiktok_account RENAME TO social_account',
             "ALTER TABLE public.social_account ADD COLUMN platform TEXT NOT NULL DEFAULT 'tiktok'",
             'ALTER TABLE public.social_account DROP CONSTRAINT tiktok_account_pkey',
             'ALTER TABLE public.social_account ADD CONSTRAINT social_account_pkey PRIMARY KEY (platform, publisher_handle)',
-        ], array_slice($sql, 0, 4));
+            'ALTER TABLE public.social_account RENAME CONSTRAINT tiktok_account_official_is_grounded TO social_account_official_is_grounded',
+            "COMMENT ON TABLE public.social_account IS\n    'Accounts vetted for mention in a published caption, keyed by platform and by the publisher handle the rankings use'",
+            "COMMENT ON COLUMN public.social_account.platform IS\n    'The platform the account is held on'",
+        ], $this->postgresql('up'));
     }
 
     public function test_the_existing_rows_are_carried_over_as_tiktok(): void

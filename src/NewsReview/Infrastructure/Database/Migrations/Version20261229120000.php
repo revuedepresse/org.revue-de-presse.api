@@ -32,7 +32,6 @@ COMMENT ON COLUMN public.social_account.platform IS
 SQL);
     }
 
-    // The single key has no room for other platforms, and keeping their rows would pass them off as TikTok accounts.
     public function down(Schema $schema): void
     {
         $this->addSql("DELETE FROM public.social_account WHERE platform <> 'tiktok'");
