@@ -5,6 +5,7 @@
 {% for h in highlights %}
 {{ h.rank }}. {{ h.screen_name }}
 {% if h.text %}    {{ h.text }}
+{% endif %}{% if h.link_url %}    {{ h.link_title ? h.link_title ~ ' — ' : '' }}{{ h.link_url }}
 {% endif %}    {{ h.date }} · {{ h.reposts }} reposts · {{ h.likes }} likes
 {% if h.url %}    {{ h.url }}
 {% endif %}

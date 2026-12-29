@@ -7,14 +7,17 @@ use App\Newsletter\Domain\Service\DailyHighlightsSource;
 use App\Newsletter\Domain\Service\HighlightView;
 use App\Newsletter\Domain\ValueObject\Edition;
 use App\Newsletter\Infrastructure\Text\TextCleaner;
+use App\NewsReview\Domain\Publication\LinkCards;
 use App\NewsReview\Domain\Snapshot\PublisherList;
 use App\NewsReview\Domain\Snapshot\Ranking;
 use App\NewsReview\Domain\Snapshot\SnapshotReader;
 
 final class SnapshotHighlightsFetcher implements DailyHighlightsSource
 {
-    public function __construct(private readonly SnapshotReader $snapshots)
-    {}
+    public function __construct(
+        private readonly SnapshotReader $snapshots,
+        private readonly LinkCards $cards,
+    ) {}
 
     public function fetchTop10(\DateTimeImmutable $date, Edition $edition = Edition::FrenchMedia): array
     {
@@ -26,8 +29,15 @@ final class SnapshotHighlightsFetcher implements DailyHighlightsSource
         if ($raw === []) {
             $raw = $this->snapshots->read($day, $list, Ranking::FirstSighting);
         }
+        $top = array_slice($raw, 0, 10);
+        $cards = $this->cards->of(array_values(array_filter(array_map(
+            static fn(array $row): string => (string) ($row['publication_id'] ?? ''),
+            $top,
+        ))));
+
         $views = [];
-        foreach (array_slice($raw, 0, 10) as $i => $row) {
+        foreach ($top as $i => $row) {
+            $card = $cards[(string) ($row['publication_id'] ?? '')] ?? null;
             $views[] = new HighlightView(
                 rank: sprintf('%02d', $i + 1),
                 screen_name: (string) ($row['screen_name'] ?? $row['screenName'] ?? ''),
@@ -37,6 +47,9 @@ final class SnapshotHighlightsFetcher implements DailyHighlightsSource
                 reposts: (int) ($row['reposts'] ?? 0),
                 likes: (int) ($row['likes'] ?? 0),
                 url: $this->postUrl($row),
+                link_url: $card?->url,
+                link_title: $card?->title === null ? null : $this->cleanText($card->title),
+                link_host: $card?->host(),
             );
         }
         return $views;

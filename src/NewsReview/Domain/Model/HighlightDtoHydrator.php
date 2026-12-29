@@ -37,6 +37,8 @@ final class HighlightDtoHydrator
                     replies:       (int) ($row['replies'] ?? 0),
                     date:          $dt,
                     url:           (string) ($row['url'] ?? ''),
+                    linkUrl:       isset($row['linkUrl']) ? (string) $row['linkUrl'] : null,
+                    linkTitle:     isset($row['linkTitle']) ? (string) $row['linkTitle'] : null,
                 );
             },
             array_values($rows),

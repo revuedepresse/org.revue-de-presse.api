@@ -18,6 +18,10 @@ final readonly class HighlightDto
         public int $replies,
         public \DateTimeImmutable $date,
         public string $url,
+        /** Where the post's link card points, when it carries one. */
+        public ?string $linkUrl = null,
+        /** The headline that card shows, as the publisher wrote it. */
+        public ?string $linkTitle = null,
     ) {
     }
 }

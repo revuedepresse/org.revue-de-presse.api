@@ -24,6 +24,8 @@ final class HighlightNormalizer
             replies:       (int) ($raw['replies'] ?? 0),
             date:          $date,
             url:           $url,
+            linkUrl:       isset($raw['link_url']) ? (string) $raw['link_url'] : null,
+            linkTitle:     isset($raw['link_title']) ? (string) $raw['link_title'] : null,
         );
     }
 

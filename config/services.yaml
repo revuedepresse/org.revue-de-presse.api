@@ -126,7 +126,10 @@ services:
     App\Newsletter\Domain\Service\DailyHighlightsSource:
         alias: App\Newsletter\Infrastructure\Highlights\SnapshotHighlightsFetcher
 
-    App\Newsletter\Infrastructure\Highlights\SnapshotHighlightsFetcher: ~
+    App\Newsletter\Infrastructure\Highlights\SnapshotHighlightsFetcher:
+        arguments:
+            $snapshots: '@App\NewsReview\Domain\Snapshot\SnapshotReader'
+            $cards:     '@App\NewsReview\Domain\Publication\LinkCards'
 
     App\Newsletter\Infrastructure\Config\NewsletterConfig:
         arguments:

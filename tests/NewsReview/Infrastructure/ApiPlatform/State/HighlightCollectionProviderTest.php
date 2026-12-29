@@ -8,6 +8,8 @@ use App\NewsReview\Domain\Model\HighlightDto;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightFilters;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer;
 use App\NewsReview\Infrastructure\ApiPlatform\State\HighlightCollectionProvider;
+use App\NewsReview\Domain\Publication\LinkCard;
+use App\Tests\NewsReview\Infrastructure\Publication\InMemoryLinkCards;
 use App\Tests\NewsReview\Infrastructure\Repository\InMemoryCurrentDayReader;
 use App\Tests\NewsReview\Infrastructure\Repository\InMemorySnapshotReader;
 use PHPUnit\Framework\TestCase;
@@ -44,6 +46,7 @@ class HighlightCollectionProviderTest extends TestCase
             new NullLogger(),
             apiEnv: 'test',
             currentDay: new InMemoryCurrentDayReader(),
+            cards: new InMemoryLinkCards(),
         );
 
         $items = iterator_to_array($provider->provide(new GetCollection(uriTemplate: '/highlights')));
@@ -68,6 +71,7 @@ class HighlightCollectionProviderTest extends TestCase
             new NullLogger(),
             apiEnv: 'test',
             currentDay: new InMemoryCurrentDayReader(),
+            cards: new InMemoryLinkCards(),
         );
 
         $items = iterator_to_array($provider->provide(new GetCollection(uriTemplate: '/highlights')));
@@ -102,6 +106,7 @@ class HighlightCollectionProviderTest extends TestCase
                 new NullLogger(),
                 apiEnv: 'test',
             currentDay: new InMemoryCurrentDayReader(),
+            cards: new InMemoryLinkCards(),
             );
 
             return array_map(
@@ -143,6 +148,7 @@ class HighlightCollectionProviderTest extends TestCase
                 new NullLogger(),
                 apiEnv: 'test',
             currentDay: new InMemoryCurrentDayReader(),
+            cards: new InMemoryLinkCards(),
                 defaultRanking: $defaultRanking,
             );
 
@@ -184,6 +190,7 @@ class HighlightCollectionProviderTest extends TestCase
                 new NullLogger(),
                 apiEnv: 'test',
             currentDay: new InMemoryCurrentDayReader(),
+            cards: new InMemoryLinkCards(),
                 defaultRanking: 'end-of-day',
             );
 
@@ -212,6 +219,7 @@ class HighlightCollectionProviderTest extends TestCase
             new NullLogger(),
             apiEnv: 'test',
             currentDay: new InMemoryCurrentDayReader(),
+            cards: new InMemoryLinkCards(),
         );
 
         $this->expectException(BadRequestHttpException::class);
@@ -233,6 +241,7 @@ class HighlightCollectionProviderTest extends TestCase
             new NullLogger(),
             apiEnv: 'test',
             currentDay: new InMemoryCurrentDayReader(),
+            cards: new InMemoryLinkCards(),
         );
 
         $this->expectException(BadRequestHttpException::class);
@@ -259,10 +268,82 @@ class HighlightCollectionProviderTest extends TestCase
             new NullLogger(),
             apiEnv: 'test',
             currentDay: new InMemoryCurrentDayReader(),
+            cards: new InMemoryLinkCards(),
         );
 
         $provider->provide(new GetCollection(uriTemplate: '/highlights'));
 
         self::assertSame('bypass', $request->attributes->get('_highlights_cache'));
+    }
+
+    public function test_a_post_whose_only_address_is_its_card_carries_that_card(): void
+    {
+        $reader = new InMemorySnapshotReader([
+            '2026-12-28' => [[
+                'screen_name'         => 'alternatives-economiques.fr',
+                'reposts'             => 21,
+                'likes'               => 28,
+                'text'                => 'L’enseigne Grand Frais affiche une croissance inédite.',
+                'publication_id'      => 'at://did:plc:alter/app.bsky.feed.post/abc',
+                'publicationDateTime' => '2026-12-28T08:31:00+01:00',
+            ]],
+        ]);
+        $stack = new RequestStack();
+        $stack->push(Request::create('/api/highlights?startDate=2026-12-28&endDate=2026-12-28&includeRetweets=0'));
+
+        $provider = new HighlightCollectionProvider(
+            $reader,
+            new HighlightFilters(),
+            new HighlightNormalizer(),
+            null,
+            $stack,
+            new NullLogger(),
+            apiEnv: 'test',
+            currentDay: new InMemoryCurrentDayReader(),
+            cards: new InMemoryLinkCards([
+                'at://did:plc:alter/app.bsky.feed.post/abc' => new LinkCard(
+                    'https://www.altereco.media/izo',
+                    'Magasins Grand Frais : les coûts cachés de la perfection en rayon',
+                ),
+            ]),
+        );
+
+        $items = iterator_to_array($provider->provide(new GetCollection(uriTemplate: '/highlights')));
+
+        self::assertSame('https://www.altereco.media/izo', $items[0]->linkUrl);
+        self::assertSame('Magasins Grand Frais : les coûts cachés de la perfection en rayon', $items[0]->linkTitle);
+    }
+
+    public function test_a_post_with_no_card_carries_none(): void
+    {
+        $reader = new InMemorySnapshotReader([
+            '2026-12-28' => [[
+                'screen_name'         => 'humanite.fr',
+                'reposts'             => 1,
+                'likes'               => 2,
+                'text'                => 'Un titre',
+                'publication_id'      => 'at://did/x/p1',
+                'publicationDateTime' => '2026-12-28T08:31:00+01:00',
+            ]],
+        ]);
+        $stack = new RequestStack();
+        $stack->push(Request::create('/api/highlights?startDate=2026-12-28&endDate=2026-12-28&includeRetweets=0'));
+
+        $provider = new HighlightCollectionProvider(
+            $reader,
+            new HighlightFilters(),
+            new HighlightNormalizer(),
+            null,
+            $stack,
+            new NullLogger(),
+            apiEnv: 'test',
+            currentDay: new InMemoryCurrentDayReader(),
+            cards: new InMemoryLinkCards(),
+        );
+
+        $items = iterator_to_array($provider->provide(new GetCollection(uriTemplate: '/highlights')));
+
+        self::assertNull($items[0]->linkUrl);
+        self::assertNull($items[0]->linkTitle);
     }
 }

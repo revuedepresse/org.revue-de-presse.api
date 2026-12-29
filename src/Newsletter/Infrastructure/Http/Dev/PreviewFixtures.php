@@ -27,6 +27,11 @@ final class PreviewFixtures
                 reposts: 100 + $i * 7,
                 likes: 200 + $i * 13,
                 url: 'https://bsky.app/profile/' . $samples[$i] . '/post/preview-' . ($i + 1),
+                // Every other entry carries a link card, so the preview
+                // shows both shapes of card side by side.
+                link_url: $i % 2 === 0 ? 'https://example.org/article-' . ($i + 1) : null,
+                link_title: $i % 2 === 0 ? 'Sample article title number ' . ($i + 1) : null,
+                link_host: $i % 2 === 0 ? 'example.org' : null,
             );
         }
         return $views;
