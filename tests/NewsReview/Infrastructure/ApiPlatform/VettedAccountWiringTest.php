@@ -10,6 +10,7 @@ use App\NewsReview\Infrastructure\ApiPlatform\State\VettedAccountCollectionProvi
 use App\NewsReview\Infrastructure\ApiPlatform\State\VettedAccountProcessor;
 use App\NewsReview\Infrastructure\Database\DbalVettedAccountStore;
 use App\Tests\NewsReview\Infrastructure\Database\SocialAccountSqlite;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
@@ -93,6 +94,28 @@ final class VettedAccountWiringTest extends KernelTestCase
 
         $this->expectException(BadRequestHttpException::class);
         $provider->provide(new GetCollection(), [], ['filters' => ['platform' => ['threads']]]);
+    }
+
+    #[DataProvider('namesNoPlatformGoesBy')]
+    public function test_the_collection_refuses_a_platform_it_does_not_know_by_name(string $platform): void
+    {
+        $provider = new VettedAccountCollectionProvider(new DbalVettedAccountStore($this->socialAccountDatabase()));
+
+        $this->expectException(BadRequestHttpException::class);
+        $this->expectExceptionMessage(sprintf('unknown platform "%s"', $platform));
+        $provider->provide(new GetCollection(), [], ['filters' => ['platform' => $platform]]);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function namesNoPlatformGoesBy(): array
+    {
+        return [
+            'misspelled'  => ['thread'],
+            'capitalised' => ['Threads'],
+            'empty'       => [''],
+        ];
     }
 
     private static function batch(string $username, ?string $platform = null): AccountVerdictBatch

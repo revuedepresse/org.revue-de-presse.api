@@ -15,19 +15,15 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  */
 final readonly class VettedAccountProcessor implements ProcessorInterface
 {
+    use RefusesUnknownPlatform;
+
     public function __construct(private DbalVettedAccountStore $store)
     {
     }
 
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): array
     {
-        if (!in_array($data->platform, AccountVerdict::PLATFORMS, true)) {
-            throw new BadRequestHttpException(sprintf(
-                'unknown platform "%s", expected one of: %s',
-                $data->platform,
-                implode(', ', AccountVerdict::PLATFORMS),
-            ));
-        }
+        self::refuseUnknownPlatform($data->platform);
 
         $verdicts = [];
         foreach ($data->verdicts as $index => $raw) {

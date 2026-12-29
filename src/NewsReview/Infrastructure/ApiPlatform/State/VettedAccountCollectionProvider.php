@@ -18,6 +18,8 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  */
 final readonly class VettedAccountCollectionProvider implements ProviderInterface
 {
+    use RefusesUnknownPlatform;
+
     public function __construct(private DbalVettedAccountStore $store)
     {
     }
@@ -28,6 +30,7 @@ final readonly class VettedAccountCollectionProvider implements ProviderInterfac
         if (!is_string($platform)) {
             throw new BadRequestHttpException('platform takes a single name');
         }
+        self::refuseUnknownPlatform($platform);
 
         return $this->store->official($platform);
     }
