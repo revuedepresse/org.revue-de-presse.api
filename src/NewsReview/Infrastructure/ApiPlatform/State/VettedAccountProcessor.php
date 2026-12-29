@@ -21,6 +21,14 @@ final readonly class VettedAccountProcessor implements ProcessorInterface
 
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): array
     {
+        if (!in_array($data->platform, AccountVerdict::PLATFORMS, true)) {
+            throw new BadRequestHttpException(sprintf(
+                'unknown platform "%s", expected one of: %s',
+                $data->platform,
+                implode(', ', AccountVerdict::PLATFORMS),
+            ));
+        }
+
         $verdicts = [];
         foreach ($data->verdicts as $index => $raw) {
             try {
@@ -42,7 +50,7 @@ final readonly class VettedAccountProcessor implements ProcessorInterface
             }
         }
 
-        return ['recorded' => $this->store->record($verdicts)];
+        return ['recorded' => $this->store->record($data->platform, $verdicts)];
     }
 
     private static function nullableString(mixed $value): ?string

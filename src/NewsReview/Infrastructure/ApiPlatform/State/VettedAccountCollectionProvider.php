@@ -5,8 +5,10 @@ namespace App\NewsReview\Infrastructure\ApiPlatform\State;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
+use App\NewsReview\Domain\Publisher\AccountVerdict;
 use App\NewsReview\Domain\Publisher\VettedAccountDto;
 use App\NewsReview\Infrastructure\Database\DbalVettedAccountStore;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
  * The accounts a caption may name. Only those judged to belong to their
@@ -22,6 +24,11 @@ final readonly class VettedAccountCollectionProvider implements ProviderInterfac
 
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): iterable
     {
-        return $this->store->official();
+        $platform = $context['filters']['platform'] ?? AccountVerdict::DEFAULT_PLATFORM;
+        if (!is_string($platform)) {
+            throw new BadRequestHttpException('platform takes a single name');
+        }
+
+        return $this->store->official($platform);
     }
 }
