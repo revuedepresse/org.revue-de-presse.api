@@ -10,6 +10,11 @@ use InvalidArgumentException;
  */
 final readonly class AccountVerdict
 {
+    public const PLATFORMS = ['tiktok', 'threads'];
+
+    /** What a caller that names no platform means. */
+    public const DEFAULT_PLATFORM = 'tiktok';
+
     public function __construct(
         public string $publisherHandle,
         public ?string $username,

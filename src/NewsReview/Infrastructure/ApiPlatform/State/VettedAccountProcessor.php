@@ -15,12 +15,16 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  */
 final readonly class VettedAccountProcessor implements ProcessorInterface
 {
+    use RefusesUnknownPlatform;
+
     public function __construct(private DbalVettedAccountStore $store)
     {
     }
 
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): array
     {
+        self::refuseUnknownPlatform($data->platform);
+
         $verdicts = [];
         foreach ($data->verdicts as $index => $raw) {
             try {
@@ -42,7 +46,7 @@ final readonly class VettedAccountProcessor implements ProcessorInterface
             }
         }
 
-        return ['recorded' => $this->store->record($verdicts)];
+        return ['recorded' => $this->store->record($data->platform, $verdicts)];
     }
 
     private static function nullableString(mixed $value): ?string

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\NewsReview\Infrastructure\ApiPlatform\Resource;
 
+use App\NewsReview\Domain\Publisher\AccountVerdict;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -13,6 +14,8 @@ final class AccountVerdictBatch
 {
     #[Assert\NotBlank]
     public string $judgedBy = '';
+
+    public string $platform = AccountVerdict::DEFAULT_PLATFORM;
 
     /** @var array<int, array<string, mixed>> */
     #[Assert\Count(min: 1, max: 500)]

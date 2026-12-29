@@ -17,14 +17,14 @@ final readonly class DbalVettedAccountStore
     /**
      * @return list<VettedAccountDto>
      */
-    public function official(): array
+    public function official(string $platform): array
     {
         $rows = $this->connection->fetchAllAssociative(<<<SQL
 SELECT publisher_handle, username, evidence_url, reason, last_posted_on, gathered_at
-FROM tiktok_account
-WHERE official AND username IS NOT NULL
+FROM social_account
+WHERE platform = :platform AND official AND username IS NOT NULL
 ORDER BY publisher_handle
-SQL);
+SQL, ['platform' => $platform]);
 
         return array_map(
             static fn (array $row): VettedAccountDto => new VettedAccountDto(
@@ -46,32 +46,35 @@ SQL);
     /**
      * @return list<string>
      */
-    public function handles(): array
+    public function handles(string $platform): array
     {
         return array_map(
             static fn (array $row): string => (string) $row['publisher_handle'],
-            $this->connection->fetchAllAssociative('SELECT publisher_handle FROM tiktok_account'),
+            $this->connection->fetchAllAssociative(
+                'SELECT publisher_handle FROM social_account WHERE platform = :platform',
+                ['platform' => $platform],
+            ),
         );
     }
 
     /**
      * @param list<AccountVerdict> $verdicts
      */
-    public function record(array $verdicts): int
+    public function record(string $platform, array $verdicts): int
     {
         if ($verdicts === []) {
             return 0;
         }
 
-        $this->connection->transactional(function (Connection $connection) use ($verdicts): void {
+        $this->connection->transactional(function (Connection $connection) use ($platform, $verdicts): void {
             foreach ($verdicts as $verdict) {
                 $connection->executeStatement(<<<SQL
-INSERT INTO tiktok_account
-    (publisher_handle, username, official, evidence_url, reason, judged_by, judged_at,
+INSERT INTO social_account
+    (platform, publisher_handle, username, official, evidence_url, reason, judged_by, judged_at,
      last_posted_on, evidence, gathered_at)
-VALUES (:handle, :username, :official, :evidenceUrl, :reason, :judgedBy, NOW(),
+VALUES (:platform, :handle, :username, :official, :evidenceUrl, :reason, :judgedBy, NOW(),
         :lastPostedOn, CAST(:evidence AS JSONB), NOW())
-ON CONFLICT (publisher_handle) DO UPDATE SET
+ON CONFLICT (platform, publisher_handle) DO UPDATE SET
     username       = EXCLUDED.username,
     official       = EXCLUDED.official,
     evidence_url   = EXCLUDED.evidence_url,
@@ -82,6 +85,7 @@ ON CONFLICT (publisher_handle) DO UPDATE SET
     evidence       = EXCLUDED.evidence,
     gathered_at    = EXCLUDED.gathered_at
 SQL, [
+                    'platform'     => $platform,
                     'handle'       => $verdict->publisherHandle,
                     'username'     => $verdict->username,
                     'official'     => $verdict->official,
