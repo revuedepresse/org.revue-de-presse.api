@@ -43,7 +43,7 @@ WITH best AS (
   SELECT DISTINCT ON (p.screen_name)
          p.document_id,
          p.screen_name,
-         p.avatar_url,
+         COALESCE(u.usr_avatar_url, p.avatar_url) AS avatar_url,
          p.text,
          p.published_at,
          counted.total_retweets  AS reposts,
