@@ -44,11 +44,22 @@ services:
             $minter: '@App\Security\Domain\DeviceTokenMinter'
 
     # NewsReview wiring (Highlight resource)
-    App\NewsReview\Domain\Snapshot\SnapshotReader:
-        class: App\NewsReview\Infrastructure\Repository\FilesystemSnapshotReader
+    App\NewsReview\Infrastructure\Repository\FilesystemSnapshotReader:
         arguments:
             $projectDir: '%kernel.project_dir%'
             $logger: '@logger'
+
+    App\NewsReview\Domain\Snapshot\OutletAvatars:
+        class: App\NewsReview\Infrastructure\Repository\DbalOutletAvatars
+        arguments:
+            $connection: '@doctrine.dbal.default_connection'
+            $logger: '@logger'
+
+    App\NewsReview\Domain\Snapshot\SnapshotReader:
+        class: App\NewsReview\Infrastructure\Repository\SnapshotReaderShowingCurrentAvatars
+        arguments:
+            $snapshots: '@App\NewsReview\Infrastructure\Repository\FilesystemSnapshotReader'
+            $avatars: '@App\NewsReview\Domain\Snapshot\OutletAvatars'
 
     App\NewsReview\Domain\Snapshot\Filter\HighlightFilters: ~
     App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer: ~
