@@ -26,6 +26,7 @@ final class HighlightNormalizer
             url:           $url,
             linkUrl:       isset($raw['link_url']) ? (string) $raw['link_url'] : null,
             linkTitle:     isset($raw['link_title']) ? (string) $raw['link_title'] : null,
+            illustrations: is_array($raw['illustrations'] ?? null) ? $raw['illustrations'] : [],
         );
     }
 
