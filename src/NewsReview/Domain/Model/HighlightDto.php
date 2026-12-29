@@ -22,6 +22,13 @@ final readonly class HighlightDto
         public ?string $linkUrl = null,
         /** The headline that card shows, as the publisher wrote it. */
         public ?string $linkTitle = null,
+        /**
+         * What the post showed, each with the two sizes it was stored
+         * with and the shape to hold for it.
+         *
+         * @var array<int, array<string, mixed>>
+         */
+        public array $illustrations = [],
     ) {
     }
 }

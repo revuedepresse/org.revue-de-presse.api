@@ -55,11 +55,22 @@ services:
             $connection: '@doctrine.dbal.default_connection'
             $logger: '@logger'
 
-    App\NewsReview\Domain\Snapshot\SnapshotReader:
-        class: App\NewsReview\Infrastructure\Repository\SnapshotReaderShowingCurrentAvatars
+    App\NewsReview\Domain\Snapshot\PostPictures:
+        class: App\NewsReview\Infrastructure\Repository\DbalPostPictures
+        arguments:
+            $connection: '@doctrine.dbal.default_connection'
+            $logger: '@logger'
+
+    App\NewsReview\Infrastructure\Repository\SnapshotReaderShowingCurrentAvatars:
         arguments:
             $snapshots: '@App\NewsReview\Infrastructure\Repository\FilesystemSnapshotReader'
             $avatars: '@App\NewsReview\Domain\Snapshot\OutletAvatars'
+
+    App\NewsReview\Domain\Snapshot\SnapshotReader:
+        class: App\NewsReview\Infrastructure\Repository\SnapshotReaderShowingPictures
+        arguments:
+            $snapshots: '@App\NewsReview\Infrastructure\Repository\SnapshotReaderShowingCurrentAvatars'
+            $pictures: '@App\NewsReview\Domain\Snapshot\PostPictures'
 
     App\NewsReview\Domain\Snapshot\Filter\HighlightFilters: ~
     App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer: ~

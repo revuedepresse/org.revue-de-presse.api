@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\NewsReview\Infrastructure\Repository;
 
+use App\NewsReview\Domain\Snapshot\PicturesInDocument;
 use App\NewsReview\Domain\Snapshot\CurrentDayReader;
 use App\NewsReview\Domain\Snapshot\PublicationText;
 use App\NewsReview\Domain\Snapshot\PublisherList;
@@ -28,6 +29,7 @@ final class DbalCurrentDayReader implements CurrentDayReader
     public function __construct(
         private readonly Connection $connection,
         private readonly PublisherListUris $listUris,
+        private readonly PicturesInDocument $pictures = new PicturesInDocument(),
     ) {
     }
 
@@ -45,6 +47,7 @@ WITH best AS (
          p.screen_name,
          COALESCE(NULLIF(BTRIM(u.usr_avatar), ''), p.avatar_url) AS avatar_url,
          p.text,
+         p.document,
          p.published_at,
          counted.total_retweets  AS reposts,
          counted.total_favorites AS likes
@@ -81,6 +84,8 @@ SQL,
             ['lists' => ArrayParameterType::STRING, 'places' => ParameterType::INTEGER],
         );
 
+        $pictures = $this->pictures;
+
         return array_map(
             static fn(array $row): array => [
                 'publication_id' => (string) $row['document_id'],
@@ -90,6 +95,9 @@ SQL,
                 'date'           => self::asSnapshotDate($row['published_at'] === null ? null : (string) $row['published_at']),
                 'reposts'        => (int) ($row['reposts'] ?? 0),
                 'likes'          => (int) ($row['likes'] ?? 0),
+                'illustrations'  => $pictures->of(
+                    isset($row['document']) ? (string) $row['document'] : null,
+                ),
             ],
             $rows,
         );
