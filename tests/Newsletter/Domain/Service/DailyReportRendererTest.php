@@ -121,4 +121,68 @@ final class DailyReportRendererTest extends KernelTestCase
         self::assertStringContainsString('des médias français et de Coop-médias', (string) $combined->getTextBody());
         self::assertStringContainsString("la lettre d'information des médias français et de Coop-médias", (string) $combined->getTextBody());
     }
+
+    public function test_the_article_a_post_links_only_through_its_card_is_reachable_from_the_letter(): void
+    {
+        self::bootKernel();
+        $renderer = self::getContainer()->get(DailyReportRenderer::class);
+
+        $sub = Subscriber::enrol(
+            new Ulid(),
+            EmailAddress::fromString('reader@example.com'),
+            OpaqueToken::fromRawBytes(random_bytes(32)),
+            new \DateTimeImmutable('+7 days'),
+            OpaqueToken::fromRawBytes(random_bytes(32)),
+            'rdp-api',
+            new \DateTimeImmutable(),
+        );
+
+        $highlights = [new HighlightView(
+            '03',
+            'alternatives-economiques.fr',
+            null,
+            'L’enseigne Grand Frais affiche une croissance inédite.',
+            '28 décembre 2026 à 08:31',
+            21,
+            28,
+            'https://bsky.app/profile/alternatives-economiques.fr/post/3n5pq3ky5aw2s',
+            'https://www.altereco.media/izo',
+            'Magasins Grand Frais : les coûts cachés de la perfection en rayon',
+            'altereco.media',
+        )];
+
+        $email = $renderer->render($sub, $highlights, new \DateTimeImmutable('2026-12-28'));
+        self::getContainer()->get(BodyRendererInterface::class)->render($email);
+
+        $html = (string) $email->getHtmlBody();
+        $text = (string) $email->getTextBody();
+
+        self::assertStringContainsString('href="https://www.altereco.media/izo"', $html);
+        self::assertStringContainsString('Magasins Grand Frais : les co', $html);
+        self::assertStringContainsString('altereco.media', $html);
+        self::assertStringContainsString('https://www.altereco.media/izo', $text);
+    }
+
+    public function test_a_post_with_no_card_adds_no_empty_link_to_the_letter(): void
+    {
+        self::bootKernel();
+        $renderer = self::getContainer()->get(DailyReportRenderer::class);
+
+        $sub = Subscriber::enrol(
+            new Ulid(),
+            EmailAddress::fromString('reader@example.com'),
+            OpaqueToken::fromRawBytes(random_bytes(32)),
+            new \DateTimeImmutable('+7 days'),
+            OpaqueToken::fromRawBytes(random_bytes(32)),
+            'rdp-api',
+            new \DateTimeImmutable(),
+        );
+
+        $highlights = [new HighlightView('01', 'humanite.fr', null, 'Un titre', '28 décembre 2026', 1, 2, 'https://bsky.app/x')];
+
+        $email = $renderer->render($sub, $highlights, new \DateTimeImmutable('2026-12-28'));
+        self::getContainer()->get(BodyRendererInterface::class)->render($email);
+
+        self::assertStringNotContainsString('card-link', (string) $email->getHtmlBody());
+    }
 }

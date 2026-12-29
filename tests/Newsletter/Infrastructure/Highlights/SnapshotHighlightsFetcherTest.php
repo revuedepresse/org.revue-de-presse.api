@@ -5,9 +5,11 @@ namespace App\Tests\Newsletter\Infrastructure\Highlights;
 
 use App\Newsletter\Domain\ValueObject\Edition;
 use App\Newsletter\Infrastructure\Highlights\SnapshotHighlightsFetcher;
+use App\NewsReview\Domain\Publication\LinkCard;
 use App\NewsReview\Domain\Snapshot\PublisherList;
 use App\NewsReview\Domain\Snapshot\Ranking;
 use App\NewsReview\Domain\Snapshot\SnapshotReader;
+use App\Tests\NewsReview\Infrastructure\Publication\InMemoryLinkCards;
 use PHPUnit\Framework\TestCase;
 
 final class SnapshotHighlightsFetcherTest extends TestCase
@@ -23,7 +25,7 @@ final class SnapshotHighlightsFetcherTest extends TestCase
                 return $rows;
             }
         };
-        $fetcher = new SnapshotHighlightsFetcher($reader);
+        $fetcher = new SnapshotHighlightsFetcher($reader, new InMemoryLinkCards());
         $views = $fetcher->fetchTop10(new \DateTimeImmutable('2026-05-23'));
         self::assertCount(10, $views);
         self::assertSame('01', $views[0]->rank);
@@ -49,7 +51,7 @@ final class SnapshotHighlightsFetcherTest extends TestCase
             }
         };
 
-        $views = (new SnapshotHighlightsFetcher($reader))
+        $views = (new SnapshotHighlightsFetcher($reader, new InMemoryLinkCards()))
             ->fetchTop10(new \DateTimeImmutable('2026-12-26'), Edition::UsMedia);
 
         self::assertSame(
@@ -81,7 +83,7 @@ final class SnapshotHighlightsFetcherTest extends TestCase
             }
         };
 
-        $views = (new SnapshotHighlightsFetcher($reader))
+        $views = (new SnapshotHighlightsFetcher($reader, new InMemoryLinkCards()))
             ->fetchTop10(new \DateTimeImmutable('2026-12-26'), Edition::CoopMedias);
 
         self::assertSame(
@@ -106,7 +108,7 @@ final class SnapshotHighlightsFetcherTest extends TestCase
                 ]];
             }
         };
-        $fetcher = new SnapshotHighlightsFetcher($reader);
+        $fetcher = new SnapshotHighlightsFetcher($reader, new InMemoryLinkCards());
         $views = $fetcher->fetchTop10(new \DateTimeImmutable('2026-04-30'));
 
         self::assertSame("1er mai et \n new lines", $views[0]->text);
@@ -126,7 +128,7 @@ final class SnapshotHighlightsFetcherTest extends TestCase
                 return [['screen_name' => $list->value . '.' . $ranking->value, 'text' => 't', 'reposts' => 1, 'likes' => 1, 'url' => 'https://x/1']];
             }
         };
-        $fetcher = new SnapshotHighlightsFetcher($reader);
+        $fetcher = new SnapshotHighlightsFetcher($reader, new InMemoryLinkCards());
         $screenName = static fn(string $date, Edition $edition): string => $fetcher->fetchTop10(new \DateTimeImmutable($date), $edition)[0]->screen_name;
 
         self::assertSame('fr.end-of-day', $screenName('2026-05-23', Edition::FrenchMedia));
@@ -153,7 +155,7 @@ final class SnapshotHighlightsFetcherTest extends TestCase
             }
         };
 
-        $views = (new SnapshotHighlightsFetcher($reader))->fetchTop10(new \DateTimeImmutable('2026-07-24'));
+        $views = (new SnapshotHighlightsFetcher($reader, new InMemoryLinkCards()))->fetchTop10(new \DateTimeImmutable('2026-07-24'));
 
         self::assertSame(
             'https://bsky.app/profile/humanite.fr/post/3mrf7xzy3u72s',
@@ -174,7 +176,7 @@ final class SnapshotHighlightsFetcherTest extends TestCase
             }
         };
 
-        $views = (new SnapshotHighlightsFetcher($reader))->fetchTop10(new \DateTimeImmutable('2026-07-24'));
+        $views = (new SnapshotHighlightsFetcher($reader, new InMemoryLinkCards()))->fetchTop10(new \DateTimeImmutable('2026-07-24'));
 
         self::assertSame('https://bsky.app/profile/afp.com/post/explicit', $views[0]->url);
     }
@@ -192,7 +194,7 @@ final class SnapshotHighlightsFetcherTest extends TestCase
             }
         };
 
-        $views = (new SnapshotHighlightsFetcher($reader))->fetchTop10(new \DateTimeImmutable('2026-07-24'));
+        $views = (new SnapshotHighlightsFetcher($reader, new InMemoryLinkCards()))->fetchTop10(new \DateTimeImmutable('2026-07-24'));
 
         self::assertNotSame($views[0]->date, $views[1]->date);
         self::assertStringContainsString('11:15', $views[0]->date);
@@ -208,8 +210,53 @@ final class SnapshotHighlightsFetcherTest extends TestCase
             }
         };
 
-        $views = (new SnapshotHighlightsFetcher($reader))->fetchTop10(new \DateTimeImmutable('2026-07-24'));
+        $views = (new SnapshotHighlightsFetcher($reader, new InMemoryLinkCards()))->fetchTop10(new \DateTimeImmutable('2026-07-24'));
 
         self::assertSame('', $views[0]->url);
+    }
+
+    public function test_it_carries_the_article_a_post_only_links_through_its_card(): void
+    {
+        // The post's own text names no address: without the card the reader
+        // is left with a paragraph and nowhere to read the article.
+        $reader = new class implements SnapshotReader {
+            public function read(string $date, PublisherList $list = PublisherList::FrenchMedia, Ranking $ranking = Ranking::FirstSighting): array {
+                return [[
+                    'screen_name' => 'alternatives-economiques.fr',
+                    'text' => 'L’enseigne Grand Frais affiche une croissance inédite.',
+                    'publication_id' => 'at://did:plc:alter/app.bsky.feed.post/abc',
+                    'reposts' => 21, 'likes' => 28,
+                ]];
+            }
+        };
+        $cards = new InMemoryLinkCards([
+            'at://did:plc:alter/app.bsky.feed.post/abc' => new LinkCard(
+                'https://www.altereco.media/izo',
+                'Magasins Grand Frais\\xa0\\: les coûts cachés de la perfection en rayon',
+            ),
+        ]);
+
+        $views = (new SnapshotHighlightsFetcher($reader, $cards))->fetchTop10(new \DateTimeImmutable('2026-12-28'));
+
+        self::assertSame('https://www.altereco.media/izo', $views[0]->link_url);
+        // Cleaned like the body is: the stored escapes never reach an inbox.
+        self::assertSame(
+            'Magasins Grand Frais : les coûts cachés de la perfection en rayon',
+            $views[0]->link_title,
+        );
+    }
+
+    public function test_a_post_with_no_card_carries_no_article_link(): void
+    {
+        $reader = new class implements SnapshotReader {
+            public function read(string $date, PublisherList $list = PublisherList::FrenchMedia, Ranking $ranking = Ranking::FirstSighting): array {
+                return [['screen_name' => 'humanite.fr', 'text' => '.', 'publication_id' => 'at://x/1', 'reposts' => 1, 'likes' => 1]];
+            }
+        };
+
+        $views = (new SnapshotHighlightsFetcher($reader, new InMemoryLinkCards()))->fetchTop10(new \DateTimeImmutable('2026-07-24'));
+
+        self::assertNull($views[0]->link_url);
+        self::assertNull($views[0]->link_title);
     }
 }

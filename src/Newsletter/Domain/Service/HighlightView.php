@@ -14,5 +14,8 @@ final class HighlightView
         public readonly int $reposts,
         public readonly int $likes,
         public readonly string $url,
+        public readonly ?string $link_url = null,
+        public readonly ?string $link_title = null,
+        public readonly ?string $link_host = null,
     ) {}
 }

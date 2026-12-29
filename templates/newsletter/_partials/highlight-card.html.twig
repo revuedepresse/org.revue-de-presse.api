@@ -1,4 +1,4 @@
-{# Receives: { rank, screen_name, avatar_url, text, date, reposts, likes, url } #}
+{# Receives: { rank, screen_name, avatar_url, text, date, reposts, likes, url, link_url, link_title, link_host } #}
 <table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0">
   <tr>
     {% if highlight.avatar_url %}
@@ -11,6 +11,7 @@
     <td valign="top" style="padding:16px">
       <div class="rank">{{ highlight.rank }}. <a href="https://bsky.app/profile/{{ highlight.screen_name }}" style="color:inherit;text-decoration:none">{{ highlight.screen_name }}</a></div>
       {% if highlight.text %}<div class="text">{{ highlight.text|nl2br }}</div>{% endif %}
+      {% if highlight.link_url %}<div class="card-link"><a href="{{ highlight.link_url }}" style="color:#006663;text-decoration:underline">{{ highlight.link_title ?: highlight.link_host ?: highlight.link_url }}</a>{% if highlight.link_title and highlight.link_host %}<div class="card-link-host">{{ highlight.link_host }}</div>{% endif %}</div>{% endif %}
       <div class="meta">
         {% if highlight.url %}<a href="{{ highlight.url }}" style="color:#657786;text-decoration:underline">{{ highlight.date }}</a>{% else %}<span style="color:#657786">{{ highlight.date }}</span>{% endif %}
         &nbsp;·&nbsp; <span class="vanity-retweets"><img src="{{ newsletter_base_url|trim('/', 'right') ~ '/metric-reposts.png' }}" width="14" height="14" alt="" style="vertical-align:middle;border:0;margin-right:2px"> {{ highlight.reposts }}</span>

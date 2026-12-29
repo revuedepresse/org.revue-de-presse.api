@@ -64,6 +64,7 @@ services:
             $apiEnv:       '%kernel.environment%'
             $defaultRanking: '%env(HIGHLIGHTS_DEFAULT_RANKING)%'
             $currentDay:   '@App\NewsReview\Infrastructure\Repository\DbalCurrentDayReader'
+            $cards:        '@App\NewsReview\Domain\Publication\LinkCards'
         tags:
             - { name: 'api_platform.state_provider' }
 
@@ -176,6 +177,12 @@ services:
         arguments:
             $connection: '@doctrine.dbal.default_connection'
             $listUris:   '@App\NewsReview\Infrastructure\Snapshot\PublisherListUris'
+
+    App\NewsReview\Infrastructure\Publication\DbalLinkCards:
+        arguments:
+            $connection: '@doctrine.dbal.default_connection'
+
+    App\NewsReview\Domain\Publication\LinkCards: '@App\NewsReview\Infrastructure\Publication\DbalLinkCards'
 
     App\Threads\Infrastructure\Media\FilesystemMediaOffers:
         arguments:

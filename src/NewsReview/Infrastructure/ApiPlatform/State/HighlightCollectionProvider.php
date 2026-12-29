@@ -7,6 +7,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\NewsReview\Domain\Model\HighlightDto;
 use App\NewsReview\Domain\Model\HighlightDtoHydrator;
+use App\NewsReview\Domain\Publication\LinkCards;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightFilters;
 use App\NewsReview\Domain\Snapshot\CurrentDayReader;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer;
@@ -39,6 +40,7 @@ final class HighlightCollectionProvider implements ProviderInterface
         private readonly LoggerInterface $logger,
         private readonly string $apiEnv,
         private readonly CurrentDayReader $currentDay,
+        private readonly LinkCards $cards,
         private readonly string $defaultRanking = 'first-sighting',
     ) {
     }
@@ -112,7 +114,7 @@ final class HighlightCollectionProvider implements ProviderInterface
             $statuses = $this->currentDay->read($date, $params['list']);
             $filtered = $this->filters->apply($statuses, $params);
 
-            return array_map(fn(array $raw): HighlightDto => $this->normalizer->toDto($raw), $filtered);
+            return array_map(fn(array $raw): HighlightDto => $this->normalizer->toDto($raw), $this->withLinkCards($filtered));
         }
 
         $snapshot = $this->reader->read($date, $params['list'], $params['ranking']);
@@ -125,7 +127,45 @@ final class HighlightCollectionProvider implements ProviderInterface
         }
         $filtered = $this->filters->apply(array_values($statuses), $params);
 
-        return array_map(fn(array $raw): HighlightDto => $this->normalizer->toDto($raw), $filtered);
+        return array_map(fn(array $raw): HighlightDto => $this->normalizer->toDto($raw), $this->withLinkCards($filtered));
+    }
+
+    /**
+     * Two posts in three name no address in their text: the article is
+     * reachable only through the link card Bluesky shows under the body, and
+     * neither a stored snapshot nor the running day's counters carry it. It is
+     * read here, once per answer, from the record the collector kept.
+     *
+     * @param  array<int, array<string, mixed>> $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function withLinkCards(array $rows): array
+    {
+        $ids = array_values(array_filter(array_map(
+            static fn(array $row): string => (string) ($row['publication_id'] ?? ''),
+            $rows,
+        )));
+
+        try {
+            $cards = $this->cards->of($ids);
+        } catch (\Throwable $exception) {
+            // A day of posts still reads without its links.
+            $this->logger->warning('link cards unavailable', ['error' => $exception->getMessage()]);
+
+            return $rows;
+        }
+
+        return array_map(
+            static function (array $row) use ($cards): array {
+                $card = $cards[(string) ($row['publication_id'] ?? '')] ?? null;
+                if ($card === null) {
+                    return $row;
+                }
+
+                return $row + ['link_url' => $card->url, 'link_title' => $card->title];
+            },
+            $rows,
+        );
     }
 
     /**
