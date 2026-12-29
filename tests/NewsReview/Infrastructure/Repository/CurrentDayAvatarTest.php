@@ -24,9 +24,9 @@ final class CurrentDayAvatarTest extends TestCase
         $source = (string) file_get_contents(self::READER);
 
         self::assertStringContainsString(
-            'COALESCE(u.usr_avatar_url, p.avatar_url) AS avatar_url',
+            "COALESCE(NULLIF(BTRIM(u.usr_avatar), ''), p.avatar_url) AS avatar_url",
             $source,
-            'the outlet carries the refreshable copy; the publication keeps the one frozen at collection',
+            'usr_avatar is the column the collector writes and reads; the publication keeps the frozen copy',
         );
     }
 
