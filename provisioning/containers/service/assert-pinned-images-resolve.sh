@@ -29,9 +29,13 @@ DIGESTS
 
 if [ -n "${missing}" ]; then
 
-    printf 'The registry no longer holds what %s pins:\n' "${recipe}" >&2
+    printf 'The registry did not answer for what %s pins:\n' "${recipe}" >&2
     printf '  %s\n' ${missing} >&2
-    printf 'Re-pin them to digests the registry still serves.\n' >&2
+    printf '%s\n' \
+        'Either they were pruned and want re-pinning, or this machine is not' \
+        'signed in: the package is private, and an unauthenticated inspect' \
+        'answers the same way for a digest that is perfectly present.' \
+        "Sign in with: docker login ${registry%%/*}" >&2
 
     exit 1
 
