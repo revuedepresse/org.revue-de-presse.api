@@ -27,8 +27,16 @@ TMP_DIR ?= '/tmp/tmp_${SERVICE}'
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
-build: ## Build container image (cache, service)
+build: assert-pinned-images ## Build container image (cache, service)
 	@/bin/bash -c 'source fun.sh && build'
+
+assert-pinned-images: ## Check the registry still serves the base images the recipe pins
+	@SKIP_PINNED_IMAGE_CHECK="$${SKIP_PINNED_IMAGE_CHECK:-}" ; \
+		if [ -n "$${SKIP_PINNED_IMAGE_CHECK}" ]; then \
+			echo 'skipping the pinned image check' ; \
+		else \
+			./provisioning/containers/service/assert-pinned-images-resolve.sh ; \
+		fi
 
 clean: ## Remove service container
 	@/bin/bash -c 'source fun.sh && clean "${TMP_DIR}"'

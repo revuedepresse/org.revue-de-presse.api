@@ -20,6 +20,18 @@ jobs:
         with:
           fetch-depth: 2
 
+      # The registry's own answer about every digest the recipe pins, rather
+      # than a comparison between two files. After the project is checked
+      # out, because it reads the recipe the build uses.
+      # The package is private, so an unauthenticated inspect answers "not
+      # found" for a digest that is perfectly present — a refusal that reads
+      # exactly like a pruned image.
+      - name: Sign in to the registry that holds the base images
+        run: |
+          printf '%s' '${{ secrets.GITHUB_TOKEN }}' \
+            | docker login ghcr.io --username '${{ github.actor }}' --password-stdin
+      - name: Check the pinned base images still exist
+        run: ./provisioning/containers/service/assert-pinned-images-resolve.sh
       - name: Copy test environment variables configuration file
         run: |
           cp $GITHUB_WORKSPACE/.env.test.dist $GITHUB_WORKSPACE/.env.test.local
