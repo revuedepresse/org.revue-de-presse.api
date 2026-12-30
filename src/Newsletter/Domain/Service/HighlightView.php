@@ -17,5 +17,13 @@ final class HighlightView
         public readonly ?string $link_url = null,
         public readonly ?string $link_title = null,
         public readonly ?string $link_host = null,
+        /**
+         * The pictures the post showed, as the snapshot states them: each a
+         * map of thumb, full, alt and kind, with width and height where the
+         * post declared them.
+         *
+         * @var list<array<string, mixed>>
+         */
+        public readonly array $illustrations = [],
     ) {}
 }

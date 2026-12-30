@@ -121,7 +121,9 @@ services:
     Twig\Extra\CssInliner\CssInlinerExtension:
         tags: ['twig.extension']
 
-    App\Newsletter\Domain\Service\DailyReportRenderer: ~
+    App\Newsletter\Domain\Service\DailyReportRenderer:
+        arguments:
+            $showsPictures: '%env(bool:NEWSLETTER_ILLUSTRATIONS_ENABLED)%'
 
     App\Newsletter\Domain\Service\DailyHighlightsSource:
         alias: App\Newsletter\Infrastructure\Highlights\SnapshotHighlightsFetcher

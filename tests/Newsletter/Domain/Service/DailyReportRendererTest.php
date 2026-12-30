@@ -5,6 +5,7 @@ namespace App\Tests\Newsletter\Domain\Service;
 
 use App\Newsletter\Domain\Entity\Subscriber;
 use App\Newsletter\Domain\Service\DailyReportRenderer;
+use App\Newsletter\Infrastructure\Config\NewsletterConfig;
 use App\Newsletter\Domain\Service\HighlightView;
 use App\Newsletter\Domain\ValueObject\Edition;
 use App\Newsletter\Domain\ValueObject\EmailAddress;
@@ -38,6 +39,86 @@ final class DailyReportRendererTest extends KernelTestCase
         self::assertNotNull($headers->get('List-Unsubscribe'));
         self::assertSame('List-Unsubscribe=One-Click', $headers->get('List-Unsubscribe-Post')->getBodyAsString());
         self::assertSame('auto-generated', $headers->get('Auto-Submitted')->getBodyAsString());
+    }
+
+    /**
+     * The pictures are new to a letter people already receive, so they are
+     * off until asked for: the same issue, rendered either way.
+     */
+    private function letterShowing(bool $pictures): string
+    {
+        $renderer = new DailyReportRenderer(
+            self::getContainer()->get(NewsletterConfig::class),
+            $pictures,
+        );
+
+        $sub = Subscriber::enrol(
+            new Ulid(),
+            EmailAddress::fromString('alice@example.com'),
+            OpaqueToken::fromRawBytes(random_bytes(32)),
+            new \DateTimeImmutable('+7 days'),
+            OpaqueToken::fromRawBytes(random_bytes(32)),
+            'rdp-api',
+            new \DateTimeImmutable(),
+        );
+
+        $shown = [[
+            'thumb' => 'https://pictures.example/thumb.jpeg',
+            'full' => 'https://pictures.example/full.jpeg',
+            'alt' => 'une photographie',
+            'kind' => 'picture',
+            'width' => 1000,
+            'height' => 666,
+        ]];
+
+        $highlights = [new HighlightView(
+            '01', 'lemonde', null, 'A headline', '23 mai', 1, 2,
+            'https://bsky.app/x', null, null, null, $shown,
+        )];
+
+        $email = $renderer->render($sub, $highlights, new \DateTimeImmutable('2026-05-23'));
+        self::getContainer()->get(BodyRendererInterface::class)->render($email);
+
+        return (string) $email->getHtmlBody();
+    }
+
+    public function test_the_letter_shows_a_post_s_picture_when_asked_to(): void
+    {
+        self::bootKernel();
+
+        $html = $this->letterShowing(true);
+
+        self::assertStringContainsString('https://pictures.example/thumb.jpeg', $html);
+        self::assertStringContainsString('une photographie', $html);
+    }
+
+    public function test_the_letter_shows_no_picture_otherwise(): void
+    {
+        self::bootKernel();
+
+        $html = $this->letterShowing(false);
+
+        self::assertStringNotContainsString('pictures.example', $html);
+    }
+
+    public function test_a_letter_is_addressed_to_the_subscriber_it_is_for(): void
+    {
+        self::bootKernel();
+        $renderer = self::getContainer()->get(DailyReportRenderer::class);
+
+        $sub = Subscriber::enrol(
+            new Ulid(),
+            EmailAddress::fromString('someone@example.com'),
+            OpaqueToken::fromRawBytes(random_bytes(32)),
+            new \DateTimeImmutable('+7 days'),
+            OpaqueToken::fromRawBytes(random_bytes(32)),
+            'rdp-api',
+            new \DateTimeImmutable(),
+        );
+
+        $email = $renderer->render($sub, [new HighlightView('01', 'lemonde', null, 'A headline', '23 mai', 1, 2, 'https://bsky.app/x')], new \DateTimeImmutable('2026-05-23'));
+
+        self::assertSame(['someone@example.com'], array_map(static fn ($a) => $a->getAddress(), $email->getTo()));
     }
 
     public function test_the_us_letter_is_written_in_english(): void

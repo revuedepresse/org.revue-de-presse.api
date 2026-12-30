@@ -50,9 +50,28 @@ final class SnapshotHighlightsFetcher implements DailyHighlightsSource
                 link_url: $card?->url,
                 link_title: $card?->title === null ? null : $this->cleanText($card->title),
                 link_host: $card?->host(),
+                illustrations: $this->picturesOf($row),
             );
         }
         return $views;
+    }
+
+    /**
+     * The pictures a row carries, read as they arrived rather than trusted:
+     * a snapshot written before posts carried any has none, and a row whose
+     * field is not a list of maps is read as carrying none.
+     *
+     * @param array<string, mixed> $row
+     * @return list<array<string, mixed>>
+     */
+    private function picturesOf(array $row): array
+    {
+        $shown = $row['illustrations'] ?? null;
+        if (!is_array($shown)) {
+            return [];
+        }
+
+        return array_values(array_filter($shown, static fn ($picture): bool => is_array($picture)));
     }
 
     /**
