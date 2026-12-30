@@ -102,6 +102,10 @@ jobs:
       packages: write
 
     steps:
+      # The recipe is read here, so it has to be on disk: without it the pins
+      # resolve to nothing and the keep-set quietly returns to deleting them.
+      - uses: actions/checkout@v4
+
       - name: Sign in to the registry the deploy host trusts
         run: |
           printf '%s' '${{ secrets.GITHUB_TOKEN }}' \
@@ -118,6 +122,12 @@ jobs:
           # multi-architecture tag is an index whose per-architecture children
           # carry no tag of their own. Deleting those breaks the tag that names
           # them, so the set to keep is built first, and from the registry.
+          recipe='provisioning/containers/service/Dockerfile.dhi'
+          if [ ! -f "${recipe}" ]; then
+            echo "::error::${recipe} is not here; refusing to prune without the pins it names"
+            exit 1
+          fi
+
           keep="$(mktemp)"
           for tag in 8.5-fpm 8.5-dev; do
             reference="ghcr.io/${OWNER}/php:${tag}"
@@ -138,6 +148,37 @@ jobs:
             printf '%s\n' "${index}" >> "${keep}"
             printf '%s\n' "${children}" >> "${keep}"
           done
+
+          # What the recipe pins is kept too. A pinned digest stops being
+          # reachable from a tag the moment the mirror above republishes that
+          # tag, so a keep-set built from the tags alone deletes the base the
+          # build is pinned to — this job removing what this repository needs.
+          pins="$(sed -n 's/^ARG  *DHI_[A-Z]*_DIGEST=//p' "${recipe}")"
+          if [ -z "${pins}" ]; then
+            echo "::error::${recipe} names no pinned digest; refusing to prune"
+            exit 1
+          fi
+
+          for digest in ${pins}; do
+
+            reference="ghcr.io/${OWNER}/php@${digest}"
+
+            pinned_index="$(docker buildx imagetools inspect "${reference}" \
+              --format '{{ .Manifest.Digest }}' 2>/dev/null || true)"
+            pinned_children="$(docker buildx imagetools inspect "${reference}" --raw 2>/dev/null \
+              | jq -r '.manifests[]?.digest' || true)"
+
+            # Already gone: the build is broken now, and pruning cannot mend
+            # it. Stop rather than carry on deleting, and say which pin it was.
+            if [ -z "${pinned_index}" ]; then
+              echo "::error::the recipe pins ${digest}, which the registry no longer serves; re-pin it"
+              exit 1
+            fi
+
+            printf '%s\n' "${pinned_index}" >> "${keep}"
+            [ -z "${pinned_children}" ] || printf '%s\n' "${pinned_children}" >> "${keep}"
+          done
+
           sort -u -o "${keep}" "${keep}"
 
           # Two tags, each an index naming at least two children: fewer than
