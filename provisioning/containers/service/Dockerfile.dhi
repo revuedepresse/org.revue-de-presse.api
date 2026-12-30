@@ -14,9 +14,9 @@ ARG         DHI_PHP=8.5
 # same pin resolves upstream and in the mirror.
 #
 #   dhi.io/php:8.5-dev  as of 2026-12-20
-ARG         DHI_DEV_DIGEST=sha256:fe84661f4d5cbbf82870e0128d472d2b8536d621aef34cfbb6beb24f8e9d1e4d
+ARG         DHI_DEV_DIGEST=sha256:a5aa7117c5c0c632a808b3db6d998788144b0080739cb3c2c0720717342d6ef9
 #   dhi.io/php:8.5-fpm  as of 2026-12-20
-ARG         DHI_FPM_DIGEST=sha256:ad01f9d5c8c2af9dec7a8aac5f81f35dc47ea2aa8ad3ced90da5f3b387a24456
+ARG         DHI_FPM_DIGEST=sha256:525eac1e12166ab9251eeadc9dc08c10808cf1f8abf6204ea23a38d51ad24cf1
 
 # Where the hardened base is pulled from. The deploy host has no credential for
 # dhi.io, so its builds take the same images from the registry it is already
