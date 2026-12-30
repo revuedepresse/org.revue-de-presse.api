@@ -32,6 +32,47 @@ final class SnapshotHighlightsFetcherTest extends TestCase
         self::assertSame('pub1', $views[0]->screen_name);
     }
 
+    public function test_a_post_s_pictures_reach_the_view(): void
+    {
+        $reader = new class implements SnapshotReader {
+            public function read(string $date, PublisherList $list = PublisherList::FrenchMedia, ?Ranking $ranking = null): array {
+                return [[
+                    'screen_name' => 'pub', 'text' => 'texte', 'reposts' => 1, 'likes' => 2,
+                    'publication_id' => 'at://did:plc:x/app.bsky.feed.post/1',
+                    'illustrations' => [[
+                        'thumb' => 'https://pictures.example/thumb.jpeg',
+                        'full' => 'https://pictures.example/full.jpeg',
+                        'alt' => 'une photographie',
+                        'kind' => 'picture',
+                        'width' => 1000,
+                        'height' => 666,
+                    ]],
+                ]];
+            }
+        };
+
+        $views = (new SnapshotHighlightsFetcher($reader, new InMemoryLinkCards()))
+            ->fetchTop10(new \DateTimeImmutable('2026-05-23'));
+
+        self::assertCount(1, $views[0]->illustrations);
+        self::assertSame('https://pictures.example/thumb.jpeg', $views[0]->illustrations[0]['thumb']);
+        self::assertSame('une photographie', $views[0]->illustrations[0]['alt']);
+    }
+
+    public function test_a_post_without_pictures_carries_none(): void
+    {
+        $reader = new class implements SnapshotReader {
+            public function read(string $date, PublisherList $list = PublisherList::FrenchMedia, ?Ranking $ranking = null): array {
+                return [['screen_name' => 'pub', 'text' => 'texte', 'reposts' => 1, 'likes' => 2]];
+            }
+        };
+
+        $views = (new SnapshotHighlightsFetcher($reader, new InMemoryLinkCards()))
+            ->fetchTop10(new \DateTimeImmutable('2026-05-23'));
+
+        self::assertSame([], $views[0]->illustrations);
+    }
+
     public function test_the_us_edition_reads_the_us_list_and_dates_it_in_english(): void
     {
         $asked = [];

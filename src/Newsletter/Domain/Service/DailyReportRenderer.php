@@ -12,8 +12,10 @@ use Symfony\Component\Mime\Email;
 
 final class DailyReportRenderer
 {
-    public function __construct(private readonly NewsletterConfig $config)
-    {}
+    public function __construct(
+        private readonly NewsletterConfig $config,
+        private readonly bool $showsPictures = false,
+    ) {}
 
     /**
      * @param HighlightView[] $highlights
@@ -33,6 +35,7 @@ final class DailyReportRenderer
             ->context([
                 'date'            => $spelledDate,
                 'highlights'      => $highlights,
+                'shows_pictures'  => $this->showsPictures,
                 'unsubscribe_url' => $unsubUrl,
                 'subject'         => $edition->subject($spelledDate),
                 'newsletter_name' => $edition->newsletterName(),

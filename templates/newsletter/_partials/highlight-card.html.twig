@@ -11,6 +11,15 @@
     <td valign="top" style="padding:16px">
       <div class="rank">{{ highlight.rank }}. <a href="https://bsky.app/profile/{{ highlight.screen_name }}" style="color:inherit;text-decoration:none">{{ highlight.screen_name }}</a></div>
       {% if highlight.text %}<div class="text">{{ highlight.text|nl2br }}</div>{% endif %}
+      {% if shows_pictures|default(false) and highlight.illustrations is not empty %}
+        {% for illustration in highlight.illustrations %}
+          {% if illustration.thumb is defined and illustration.thumb %}
+      <div class="illustration" style="margin:12px 0 0">
+        <a href="{{ highlight.url }}" style="display:block"><img src="{{ illustration.thumb }}" alt="{{ illustration.alt|default('') }}" width="520" style="display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:8px"></a>
+      </div>
+          {% endif %}
+        {% endfor %}
+      {% endif %}
       {% if highlight.link_url %}<div class="card-link"><a href="{{ highlight.link_url }}" style="color:#006663;text-decoration:underline">{{ highlight.link_title ?: highlight.link_host ?: highlight.link_url }}</a>{% if highlight.link_title and highlight.link_host %}<div class="card-link-host">{{ highlight.link_host }}</div>{% endif %}</div>{% endif %}
       <div class="meta">
         {% if highlight.url %}<a href="{{ highlight.url }}" style="color:#657786;text-decoration:underline">{{ highlight.date }}</a>{% else %}<span style="color:#657786">{{ highlight.date }}</span>{% endif %}

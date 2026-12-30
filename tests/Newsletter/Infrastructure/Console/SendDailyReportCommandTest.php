@@ -12,6 +12,25 @@ use Symfony\Component\Console\Tester\CommandTester;
 
 final class SendDailyReportCommandTest extends KernelTestCase
 {
+    /**
+     * The address is read before anything else is done, so a typo costs
+     * nothing: no snapshot is read and no letter is built.
+     *
+     * The accepted path is not reachable here — this environment holds no
+     * publications, so the run ends at the fetch — and is covered where the
+     * letter is addressed, in DailyReportRendererTest.
+     */
+    public function test_a_preview_refuses_an_address_it_cannot_read(): void
+    {
+        self::bootKernel();
+
+        $tester = new CommandTester((new Application(self::$kernel))->find('newsletter:send-daily'));
+        $exit = $tester->execute(['--dry-run' => true, '--date' => '2026-05-22', '--to' => 'not-an-address']);
+
+        self::assertSame(2, $exit);
+        self::assertStringContainsString('is not an address a preview can be sent to', $tester->getDisplay());
+    }
+
     public function test_runs_and_exits_cleanly(): void
     {
         self::bootKernel();

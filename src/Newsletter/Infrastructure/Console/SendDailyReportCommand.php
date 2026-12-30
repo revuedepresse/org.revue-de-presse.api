@@ -3,6 +3,11 @@ declare(strict_types=1);
 
 namespace App\Newsletter\Infrastructure\Console;
 
+use App\Newsletter\Domain\Service\HighlightView;
+use App\Newsletter\Domain\ValueObject\OpaqueToken;
+use App\Newsletter\Domain\ValueObject\EmailAddress;
+use App\Newsletter\Domain\Entity\Subscriber;
+use Symfony\Component\Uid\Ulid;
 use App\Newsletter\Domain\Repository\SubscriberRepository;
 use App\Newsletter\Domain\Service\DailyHighlightsSource;
 use App\Newsletter\Domain\Service\DailyReportRenderer;
@@ -42,6 +47,7 @@ final class SendDailyReportCommand extends Command
         $this->addOption('date', null, InputOption::VALUE_REQUIRED, 'YYYY-MM-DD (default: yesterday in configured TZ)');
         $this->addOption('dry-run', null, InputOption::VALUE_NONE);
         $this->addOption('edition', null, InputOption::VALUE_REQUIRED, 'fr|coop-medias|fr-coop-medias|us (default: every edition)');
+        $this->addOption('to', null, InputOption::VALUE_REQUIRED, 'Send one preview to this address instead of the subscribers');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -62,6 +68,12 @@ final class SendDailyReportCommand extends Command
             return Command::INVALID;
         }
 
+        $previewTo = $input->getOption('to');
+        if ($previewTo !== null && filter_var((string) $previewTo, FILTER_VALIDATE_EMAIL) === false) {
+            $io->error(sprintf('%s is not an address a preview can be sent to.', (string) $previewTo));
+            return 2;
+        }
+
         $editions = $this->publishedEditions->only($asked);
 
         $skippedEditions = array_filter($asked, static fn (Edition $e): bool => !in_array($e, $editions, true));
@@ -74,18 +86,22 @@ final class SendDailyReportCommand extends Command
         // sends does not hold back the others. The worst outcome is the exit code.
         $exit = Command::SUCCESS;
         foreach ($editions as $edition) {
-            $exit = max($exit, $this->sendEdition($edition, $date, $dateKey, (bool) $input->getOption('dry-run'), $io));
+            $exit = max($exit, $this->sendEdition($edition, $date, $dateKey, (bool) $input->getOption('dry-run'), $io, $previewTo === null ? null : (string) $previewTo));
         }
 
         return $exit;
     }
 
-    private function sendEdition(Edition $edition, \DateTimeImmutable $date, string $dateKey, bool $dryRun, SymfonyStyle $io): int
+    private function sendEdition(Edition $edition, \DateTimeImmutable $date, string $dateKey, bool $dryRun, SymfonyStyle $io, ?string $previewTo = null): int
     {
         $label = sprintf('%s %s', $dateKey, $edition->value);
-        $lock = $this->newsletterLockFactory->createLock(sprintf('newsletter.daily.%s.%s', $edition->value, $dateKey), 3600);
-        if (!$lock->acquire()) {
-            $io->warning(sprintf('Lock held for %s — already sent today or another run in progress', $label));
+        // A preview is one letter to one address: it holds nothing back from
+        // the day's run and nothing of the day's run holds it back.
+        $lock = $previewTo === null
+            ? $this->newsletterLockFactory->createLock(sprintf('newsletter.daily.%s.%s', $dateKey, $edition->value))
+            : null;
+        if ($lock !== null && !$lock->acquire()) {
+            $io->warning(sprintf('Lock held for %s — already sent today or another run is in flight.', $label));
             return 1;
         }
 
@@ -100,6 +116,10 @@ final class SendDailyReportCommand extends Command
             if (count($views) === 0) {
                 $io->warning('No highlights for ' . $label);
                 return 2;
+            }
+
+            if ($previewTo !== null) {
+                return $this->sendPreview($previewTo, $edition, $views, $date, $label, $dryRun, $io);
             }
 
             $sent = 0; $failed = 0; $considered = 0; $skipped = 0;
@@ -138,7 +158,51 @@ final class SendDailyReportCommand extends Command
             $io->success(sprintf('%s: %d sent, %d failed, %d skipped (already sent), %d considered', $label, $sent, $failed, $skipped, $considered));
             return $failed > 0 ? 3 : 0;
         } finally {
-            $lock->release();
+            $lock?->release();
         }
+    }
+
+    /**
+     * One letter, to one address, for someone to look at. It is addressed to
+     * a subscriber that is never stored: the letter's shape is the stored
+     * one's, so what the preview shows is what a subscriber would receive,
+     * unsubscribe link and all.
+     *
+     * @param HighlightView[] $views
+     */
+    private function sendPreview(string $to, Edition $edition, array $views, \DateTimeImmutable $date, string $label, bool $dryRun, SymfonyStyle $io): int
+    {
+        if ($dryRun) {
+            $io->writeln(sprintf('dry-run: would send a preview of %s to %s', $label, $to));
+
+            return 0;
+        }
+
+        try {
+            $this->mailer->send($this->renderer->render($this->previewSubscriber($to, $edition), $views, $date));
+        } catch (Throwable $e) {
+            $this->logger->error('newsletter preview failed', ['to' => $to, 'error' => $e->getMessage()]);
+            $io->error(sprintf('%s: the preview could not be sent: %s', $label, $e->getMessage()));
+
+            return 3;
+        }
+
+        $io->success(sprintf('%s: a preview went to %s', $label, $to));
+
+        return 0;
+    }
+
+    private function previewSubscriber(string $to, Edition $edition): Subscriber
+    {
+        return Subscriber::enrol(
+            new Ulid(),
+            EmailAddress::fromString($to),
+            OpaqueToken::fromRawBytes(random_bytes(32)),
+            $this->clock->now()->modify('+1 day'),
+            OpaqueToken::fromRawBytes(random_bytes(32)),
+            'rdp-api',
+            $this->clock->now(),
+            $edition,
+        );
     }
 }
