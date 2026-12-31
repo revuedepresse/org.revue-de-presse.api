@@ -20,12 +20,15 @@ final class ProvisioningGuardsTest extends TestCase
             self::assertSame('lock.rate_limiter.factory', $limiter['lock_factory'] ?? null, $name);
         }
 
-        self::assertStringStartsWith('redis://', self::yaml('config/packages/lock.yaml')['framework']['lock']['rate_limiter']);
+        self::assertSame('app.redis.connection', self::yaml('config/packages/lock.yaml')['framework']['lock']['rate_limiter']);
     }
 
     public function test_tokens_are_never_evicted_and_readings_always_can_be(): void
     {
         $services = self::yaml('provisioning/containers/docker-compose.yaml')['services'];
+        foreach (['cache', 'highlights-cache'] as $store) {
+            $services[$store]['command'] = implode(' ', $services[$store]['command']);
+        }
 
         self::assertStringContainsString('--maxmemory-policy noeviction', $services['cache']['command']);
         self::assertStringContainsString('--maxmemory-policy allkeys-lru', $services['highlights-cache']['command']);
@@ -35,6 +38,20 @@ final class ProvisioningGuardsTest extends TestCase
         }
         self::assertStringEndsWith('-highlights-cache-1', $services['service']['environment']['HIGHLIGHTS_REDIS_HOST']);
         self::assertContains('highlights-cache', $services['service']['depends_on']);
+    }
+
+    public function test_both_stores_ask_for_the_password_when_there_is_one(): void
+    {
+        $services = self::yaml('provisioning/containers/docker-compose.yaml')['services'];
+
+        foreach (['cache', 'highlights-cache'] as $store) {
+            self::assertSame('${REDIS_PASSWORD:-}', $services[$store]['environment']['REDIS_PASSWORD'], $store);
+            self::assertStringContainsString('requirepass', implode(' ', $services[$store]['command']), $store);
+            self::assertStringNotContainsString('--requirepass', implode(' ', $services[$store]['command']), $store);
+        }
+        foreach (['app.cache.redis', 'app.redis.connection', 'app.cache.highlights'] as $client) {
+            self::assertContains('%redis_password%', self::yaml('config/services.yaml')['services'][$client]['arguments'], $client);
+        }
     }
 
     public function test_the_pool_hands_that_setting_to_its_workers_and_answers_no_status_page(): void

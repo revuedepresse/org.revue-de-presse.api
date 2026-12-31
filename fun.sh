@@ -79,14 +79,14 @@ function clear_cache() {
         -f ./provisioning/containers/docker-compose.override.yaml \
         exec \
         cache \
-        redis-cli FLUSHALL
+        sh -c '[ -z "${REDIS_PASSWORD}" ] || export REDISCLI_AUTH="${REDIS_PASSWORD}"; redis-cli FLUSHALL'
 
     docker compose \
         -f ./provisioning/containers/docker-compose.yaml \
         -f ./provisioning/containers/docker-compose.override.yaml \
         exec \
         highlights-cache \
-        redis-cli FLUSHALL
+        sh -c '[ -z "${REDIS_PASSWORD}" ] || export REDISCLI_AUTH="${REDIS_PASSWORD}"; redis-cli FLUSHALL'
 
     printf '%s.%s' 'Finished flushing Redis cache' $'\n'
 }
@@ -245,6 +245,7 @@ function load_configuration_parameters() {
     validate_docker_compose_configuration
 
     source ./.env.local
+    export REDIS_PASSWORD="${REDIS_PASSWORD:-}"
 
     guard_against_missing_variables
 

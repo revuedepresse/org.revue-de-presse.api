@@ -3,7 +3,7 @@ framework:
         pools:
             cache.rate_limiter:
                 adapter: cache.adapter.redis
-                provider: 'redis://%env(REDIS_HOST)%:%env(REDIS_PORT)%'
+                provider: app.redis.connection
                 default_lifetime: 3600
 
     session:

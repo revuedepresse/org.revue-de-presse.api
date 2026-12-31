@@ -12,8 +12,18 @@ services:
         arguments:
             - "%redis_host%"
             - "%redis_port%"
+            - "%redis_password%"
 
     App\Infrastructure\Cache\RedisCache: '@app.cache.redis'
+
+    # What the rate limiter counts and locks with.
+    app.redis.connection:
+        class: 'Predis\ClientInterface'
+        factory: ['App\Infrastructure\Cache\RedisConnection', 'open']
+        arguments:
+            - "%redis_host%"
+            - "%redis_port%"
+            - "%redis_password%"
 
     # Readings that can be rebuilt, kept apart from the tokens and counters
     # that must not be evicted. The same instance unless one is named.
@@ -22,6 +32,7 @@ services:
         arguments:
             - '%env(default:redis_host:HIGHLIGHTS_REDIS_HOST)%'
             - "%redis_port%"
+            - "%redis_password%"
 
     App\NewsReview\Domain\Homepage\HomepageStore: '@App\NewsReview\Infrastructure\Cache\RedisHomepageStore'
     App\NewsReview\Domain\Replay\RankingFrameStore: '@App\NewsReview\Infrastructure\Database\DbalRankingFrameStore'
@@ -190,3 +201,4 @@ parameters:
 
     redis_host:                     '%env(resolve:REDIS_HOST)%'
     redis_port:                     '%env(resolve:REDIS_PORT)%'
+    redis_password:                 '%env(default::REDIS_PASSWORD)%'
