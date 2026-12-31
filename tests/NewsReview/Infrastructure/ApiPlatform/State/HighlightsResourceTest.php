@@ -65,6 +65,7 @@ class HighlightsResourceTest extends WebTestCase
         self::assertSame('Collection', $body['@type'] ?? null);
         self::assertArrayHasKey('member', $body);
         self::assertArrayHasKey('totalItems', $body);
+        self::assertSame(static::getContainer()->getParameter('api_platform.version'), $response->headers->get('x-api-version'));
     }
 
     public function test_response_has_cache_control_max_age_3600(): void

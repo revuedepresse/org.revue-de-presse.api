@@ -186,6 +186,8 @@ services:
             $store: '@App\NewsReview\Domain\Cache\HighlightCacheStore'
 
     App\NewsReview\Infrastructure\ApiPlatform\Listener\HighlightsCacheHeaderListener:
+        arguments:
+            $apiVersion: '%api_platform.version%'
         tags:
             - { name: kernel.event_subscriber }
 
