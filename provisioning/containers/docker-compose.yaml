@@ -15,7 +15,7 @@ services:
             - '../../../shared/:/var/www/shared/'
 
     cache:
-        image: redis:7-bookworm
+        image: redis:7-bookworm@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669
         # Tokens and rate-limit counters: refuse new writes when full, never evict.
         environment:
             REDIS_PASSWORD: '${REDIS_PASSWORD:-}'
@@ -38,7 +38,7 @@ services:
 
     # Readings the service can rebuild: evicted when full, lost on restart.
     highlights-cache:
-        image: redis:7-bookworm
+        image: redis:7-bookworm@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669
         environment:
             REDIS_PASSWORD: '${REDIS_PASSWORD:-}'
         # Through a file in memory, so that no process list shows the password.

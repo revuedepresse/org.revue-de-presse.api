@@ -2,6 +2,9 @@ name: Repository history scan
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
 
   scanning:
@@ -12,12 +15,12 @@ jobs:
     steps:
 
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0 # fetch all history so multiple commits can be scanned
 
       - name: Scan
-        uses: GitGuardian/ggshield-action@master
+        uses: GitGuardian/ggshield-action@60b8b0ad58c307757756e0aa127e23170ef73c2f # v1.57.0
         env:
           GITHUB_PUSH_BEFORE_SHA: ${{ github.event.before }}
           GITHUB_PUSH_BASE_SHA: ${{ github.event.base }}

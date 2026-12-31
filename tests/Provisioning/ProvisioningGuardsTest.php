@@ -54,6 +54,25 @@ final class ProvisioningGuardsTest extends TestCase
         }
     }
 
+    public function test_actions_and_images_are_pinned_to_exact_versions(): void
+    {
+        foreach (glob(self::ROOT . '/.github/workflows/*.yml') ?: [] as $workflow) {
+            preg_match_all('/^\s*(?:- )?uses: (?!\.\/)(\S+)/m', (string) file_get_contents($workflow), $uses);
+            foreach ($uses[1] as $action) {
+                self::assertMatchesRegularExpression('/@[0-9a-f]{40}$/', $action, basename($workflow));
+            }
+        }
+        foreach (['cache', 'highlights-cache'] as $store) {
+            $image = self::yaml('provisioning/containers/docker-compose.yaml')['services'][$store]['image'];
+            self::assertMatchesRegularExpression('/@sha256:[0-9a-f]{64}$/', $image, $store);
+        }
+        preg_match_all('/--from=(\S+:\S+)/', (string) file_get_contents(self::ROOT . '/provisioning/containers/app/Dockerfile'), $copied);
+        self::assertNotEmpty($copied[1]);
+        foreach ($copied[1] as $image) {
+            self::assertMatchesRegularExpression('/@sha256:[0-9a-f]{64}$/', $image);
+        }
+    }
+
     public function test_the_pool_hands_that_setting_to_its_workers_and_answers_no_status_page(): void
     {
         $pool = (string) file_get_contents(self::ROOT . '/provisioning/containers/service/templates/www.conf.dist');
