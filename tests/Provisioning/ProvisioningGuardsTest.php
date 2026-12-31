@@ -67,7 +67,7 @@ final class ProvisioningGuardsTest extends TestCase
 
     public function test_the_secrets_file_is_restricted_before_dependencies_run(): void
     {
-        $script = (string) file_get_contents(self::ROOT . '/provisioning/containers/_scripts/requirements.sh');
+        $script = (string) file_get_contents(self::ROOT . '/provisioning/containers/_scripts/deploy-requirements.sh');
         $assigned = strpos($script, 'service_uid="${SERVICE_UID');
         $restricted = strpos($script, 'chmod 0640 "${project_dir}/.env.local"');
         $composer = strpos($script, "\n    composer install");
@@ -82,7 +82,7 @@ final class ProvisioningGuardsTest extends TestCase
 
     public function test_what_the_deployment_replaces_stays_the_code_owner_s(): void
     {
-        $script = (string) file_get_contents(self::ROOT . '/provisioning/containers/_scripts/requirements.sh');
+        $script = (string) file_get_contents(self::ROOT . '/provisioning/containers/_scripts/deploy-requirements.sh');
 
         foreach (['var/run', 'provisioning/containers/service/templates/www.conf'] as $replaced) {
             self::assertStringContainsString(
@@ -91,6 +91,32 @@ final class ProvisioningGuardsTest extends TestCase
             );
         }
         self::assertStringNotContainsString('chown "${service_uid}', $script);
+    }
+
+    public function test_an_edit_to_the_deployment_s_steps_recompiles_nothing(): void
+    {
+        $recipe = (string) file_get_contents(self::ROOT . '/provisioning/containers/app/Dockerfile');
+        $lastBuildStep = strrpos($recipe, "\nRUN ");
+        $everyScript = strpos($recipe, './_scripts \\');
+
+        self::assertIsInt($lastBuildStep);
+        self::assertIsInt($everyScript);
+        self::assertGreaterThan($lastBuildStep, $everyScript);
+        self::assertStringNotContainsString('deploy-requirements.sh', substr($recipe, 0, $lastBuildStep));
+    }
+
+    public function test_an_install_never_reuses_the_scripts_of_an_earlier_container(): void
+    {
+        self::assertMatchesRegularExpression(
+            '/^function install\(\) \{.*?--renew-anon-volumes.*?^\}/ms',
+            (string) file_get_contents(self::ROOT . '/fun.sh'),
+        );
+    }
+
+    public function test_the_debugger_is_only_built_on_request(): void
+    {
+        self::assertMatchesRegularExpression('/^ARG\s+BUILD_XDEBUG=0$/m', (string) file_get_contents(self::ROOT . '/provisioning/containers/app/Dockerfile'));
+        self::assertSame(2, substr_count((string) file_get_contents(self::ROOT . '/fun.sh'), 'BUILD_XDEBUG=${BUILD_XDEBUG:-0}'));
     }
 
     #[DataProvider('directories')]

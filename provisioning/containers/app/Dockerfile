@@ -6,11 +6,12 @@ ARG    PHP_DIGEST=sha256:050713ce008e2360ea9dc96e1f9a075690132388d917fc3552806f7
 
 FROM    php@${PHP_DIGEST} AS builder
 
-# This image is where the deploy runs composer and where a developer opens a
-# shell, so its builder also produces xdebug. The service image's builder does
-# not, which is why this is a build argument rather than a default.
-ARG     BUILD_XDEBUG=1
+# A debugger is for a developer's shell only: BUILD_XDEBUG=1 make build
+ARG     BUILD_XDEBUG=0
 ENV     BUILD_XDEBUG=${BUILD_XDEBUG}
+
+ARG     PHP_BUILD_JOBS=2
+ENV     PHP_BUILD_JOBS=${PHP_BUILD_JOBS}
 
 COPY    ./_scripts/requirements.sh \
         ./_scripts/install-builder-requirements.sh \
@@ -42,6 +43,16 @@ ARG     PROJECT_DIR="${PROJECT:-org.example.api}"
 COPY    --from=builder /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
 COPY    --from=builder /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
 
+# Only what the next step runs, so an edit to the other scripts reuses it.
+COPY    --chown=${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID} \
+        ./_scripts/requirements.sh \
+        ./_scripts/install-app-image-requirements.sh \
+        /scripts/
+
+COPY    --from=composer:2.9 /usr/bin/composer /usr/bin/composer
+
+RUN     /bin/bash -c 'source /scripts/install-app-image-requirements.sh'
+
 COPY    --chown=${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID} \
         ./_scripts \
         /scripts
@@ -49,10 +60,6 @@ COPY    --chown=${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID} \
 COPY    --chown=${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID} \
         ./service/templates \
         /templates
-
-COPY    --from=composer:2.9 /usr/bin/composer /usr/bin/composer
-
-RUN     /bin/bash -c 'source /scripts/install-app-image-requirements.sh'
 
 USER    ${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID}
 

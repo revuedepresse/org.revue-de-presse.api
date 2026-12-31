@@ -26,6 +26,7 @@ function build() {
             --build-arg "OWNER_GID=${PROJECT_OWNER_GID}" \
             --build-arg "PROJECT=${PROJECT}" \
             --build-arg "HOST_OS=${HOST_OS}" \
+            --build-arg "BUILD_XDEBUG=${BUILD_XDEBUG:-0}" \
             app \
             cache \
             service
@@ -40,6 +41,7 @@ function build() {
             --build-arg "OWNER_GID=${PROJECT_OWNER_GID}" \
             --build-arg "PROJECT=${PROJECT}" \
             --build-arg "HOST_OS=${HOST_OS}" \
+            --build-arg "BUILD_XDEBUG=${BUILD_XDEBUG:-0}" \
             app \
             cache \
             service
@@ -204,6 +206,7 @@ function install() {
         -f ./provisioning/containers/docker-compose.override.yaml \
         up \
         --force-recreate \
+        --renew-anon-volumes \
         --detach \
         app
 
