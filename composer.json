@@ -59,7 +59,7 @@
         "symfony/uid": "^8.1",
         "symfony/validator": "^7.4",
         "symfony/var-dumper": "^8.1",
-        "symfony/var-exporter": "^7.4",
+        "symfony/var-exporter": "^8.2",
         "symfony/yaml": "^7.4",
         "twig/cssinliner-extra": "^3"
     },
