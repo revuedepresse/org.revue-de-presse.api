@@ -10,6 +10,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
  * Server-side exchange of a TikTok `authorization_code` against TikTok's
@@ -28,6 +29,7 @@ final class TikTokOAuthExchangeController
     }
 
     #[Route('/api/tiktok/oauth/exchange', name: 'app_tiktok_oauth_exchange', methods: ['POST'])]
+    #[IsGranted('ROLE_MEMBER')]
     public function __invoke(Request $request): Response
     {
         $payload = $this->decodeJsonBody($request);

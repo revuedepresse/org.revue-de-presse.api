@@ -13,7 +13,7 @@ parameters:
 			path: tests/Membership/Domain/Entity/MemberTest.php
 
 		-
-			message: '#^Method Doctrine\\ORM\\EntityRepository@anonymous/tests/Security/Infrastructure/Symfony/ApiAccessTokenHandlerTest\.php\:58\:\:find\(\) is marked as impure but does not have any side effects\.$#'
+			message: '#^Method Doctrine\\ORM\\EntityRepository@anonymous/tests/Security/Infrastructure/Symfony/ApiAccessTokenHandlerTest\.php\:68\:\:find\(\) is marked as impure but does not have any side effects\.$#'
 			identifier: impureMethod.pure
 			count: 1
 			path: tests/Security/Infrastructure/Symfony/ApiAccessTokenHandlerTest.php

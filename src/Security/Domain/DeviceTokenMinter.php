@@ -8,7 +8,8 @@ namespace App\Security\Domain;
  *
  * All device tokens map onto a single configured "device" Member ID. The Member
  * row exists so the rest of the auth stack (ApiAccessTokenHandler → UserBadge)
- * keeps working unchanged; downstream authorization sees a ROLE_USER principal.
+ * keeps working unchanged; downstream authorization sees a ROLE_USER principal,
+ * never a ROLE_MEMBER one, whichever member the ID names.
  *
  * Anonymity / abuse is bounded by the rate limiter sitting in front of the
  * /api/device-tokens endpoint (RateLimitSubscriber + limiter.device_token_mint).
@@ -25,7 +26,7 @@ final readonly class DeviceTokenMinter
     public function mint(): DeviceTokenDto
     {
         $token = bin2hex(random_bytes(32));
-        $this->store->put($token, $this->deviceMemberId, $this->ttlSeconds);
+        $this->store->put($token, $this->deviceMemberId, $this->ttlSeconds, TokenGrant::Device);
 
         return new DeviceTokenDto(token: $token, expiresInSec: $this->ttlSeconds);
     }

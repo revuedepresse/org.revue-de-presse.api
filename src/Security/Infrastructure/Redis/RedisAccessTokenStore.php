@@ -5,6 +5,7 @@ namespace App\Security\Infrastructure\Redis;
 
 use App\Security\Domain\AccessTokenRecord;
 use App\Security\Domain\AccessTokenStore;
+use App\Security\Domain\TokenGrant;
 
 final class RedisAccessTokenStore implements AccessTokenStore
 {
@@ -14,13 +15,14 @@ final class RedisAccessTokenStore implements AccessTokenStore
     {
     }
 
-    public function put(string $tokenPlaintext, string $memberId, int $ttlSeconds): void
+    public function put(string $tokenPlaintext, string $memberId, int $ttlSeconds, TokenGrant $grant): void
     {
         $now = time();
         $payload = json_encode([
             'm' => $memberId,
             'i' => $now,
             'e' => $now + $ttlSeconds,
+            'g' => $grant->value,
         ], JSON_THROW_ON_ERROR);
 
         $this->client()->setex(self::KEY_PREFIX . hash('sha256', $tokenPlaintext), $ttlSeconds, $payload);
@@ -47,6 +49,8 @@ final class RedisAccessTokenStore implements AccessTokenStore
             (string) $data['m'],
             (new \DateTimeImmutable())->setTimestamp((int) $data['i']),
             $expiresAt,
+            // A record that does not say how it was granted gets the lesser right.
+            TokenGrant::tryFrom((string) ($data['g'] ?? '')) ?? TokenGrant::Device,
         );
     }
 

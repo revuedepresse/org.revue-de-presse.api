@@ -9,6 +9,7 @@ final readonly class AccessTokenRecord
         public string $memberId,
         public \DateTimeImmutable $issuedAt,
         public \DateTimeImmutable $expiresAt,
+        public TokenGrant $grant,
     ) {
     }
 

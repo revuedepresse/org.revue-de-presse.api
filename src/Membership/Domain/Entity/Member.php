@@ -72,7 +72,7 @@ class Member implements UserInterface, Stringable
 
     public function getRoles(): array
     {
-        return ['ROLE_USER'];
+        return ['ROLE_USER', 'ROLE_MEMBER'];
     }
 
     public function eraseCredentials(): void

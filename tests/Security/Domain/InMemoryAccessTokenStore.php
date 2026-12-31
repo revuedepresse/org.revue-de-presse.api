@@ -5,13 +5,14 @@ namespace App\Tests\Security\Domain;
 
 use App\Security\Domain\AccessTokenRecord;
 use App\Security\Domain\AccessTokenStore;
+use App\Security\Domain\TokenGrant;
 
 final class InMemoryAccessTokenStore implements AccessTokenStore
 {
     /** @var array<string, AccessTokenRecord> */
     private array $records = [];
 
-    public function put(string $tokenPlaintext, string $memberId, int $ttlSeconds): void
+    public function put(string $tokenPlaintext, string $memberId, int $ttlSeconds, TokenGrant $grant): void
     {
         $key = hash('sha256', $tokenPlaintext);
         $now = new \DateTimeImmutable();
@@ -19,6 +20,7 @@ final class InMemoryAccessTokenStore implements AccessTokenStore
             $memberId,
             $now,
             $now->modify(sprintf('%+d seconds', $ttlSeconds)),
+            $grant,
         );
     }
 
