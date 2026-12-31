@@ -14,7 +14,7 @@ class HighlightsCacheHeaderListenerTest extends TestCase
 {
     public function test_copies_x_cache_attribute_to_response_header(): void
     {
-        $listener = new HighlightsCacheHeaderListener();
+        $listener = new HighlightsCacheHeaderListener('v1.2.3');
         $request = Request::create('/api/highlights');
         $request->attributes->set('_highlights_cache', 'hit');
         $response = new Response('', 200);
@@ -23,11 +23,12 @@ class HighlightsCacheHeaderListenerTest extends TestCase
         $listener->onKernelResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
 
         self::assertSame('hit', $response->headers->get('x-cache'));
+        self::assertSame('v1.2.3', $response->headers->get('x-api-version'));
     }
 
     public function test_no_header_when_attribute_absent(): void
     {
-        $listener = new HighlightsCacheHeaderListener();
+        $listener = new HighlightsCacheHeaderListener('v1.2.3');
         $request = Request::create('/api/highlights');
         $response = new Response('', 200);
 

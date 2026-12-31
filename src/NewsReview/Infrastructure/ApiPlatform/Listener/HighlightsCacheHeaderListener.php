@@ -9,6 +9,10 @@ use Symfony\Component\HttpKernel\KernelEvents;
 
 final class HighlightsCacheHeaderListener implements EventSubscriberInterface
 {
+    public function __construct(private readonly string $apiVersion)
+    {
+    }
+
     public static function getSubscribedEvents(): array
     {
         return [KernelEvents::RESPONSE => 'onKernelResponse'];
@@ -29,6 +33,7 @@ final class HighlightsCacheHeaderListener implements EventSubscriberInterface
         }
 
         $response->headers->set('x-cache', (string) $value);
+        $response->headers->set('x-api-version', $this->apiVersion);
 
         // A strictly-served payload names a day the request did not, so the
         // caller is told which one it got, and when it was computed.
