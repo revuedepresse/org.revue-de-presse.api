@@ -13,12 +13,6 @@ parameters:
 			path: tests/Membership/Domain/Entity/MemberTest.php
 
 		-
-			message: '#^Method Doctrine\\ORM\\EntityRepository@anonymous/tests/Security/Infrastructure/Symfony/ApiAccessTokenHandlerTest\.php\:81\:\:find\(\) is marked as impure but does not have any side effects\.$#'
-			identifier: impureMethod.pure
-			count: 1
-			path: tests/Security/Infrastructure/Symfony/ApiAccessTokenHandlerTest.php
-
-		-
 			message: '#^Access to an undefined property App\\Membership\\Infrastructure\\Repository\\MemberRepository\:\:\$findAllCalls\.$#'
 			identifier: property.notFound
 			count: 1

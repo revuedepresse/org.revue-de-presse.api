@@ -78,14 +78,9 @@ class ApiAccessTokenHandlerTest extends TestCase
 
     private function repoReturning(?Member $member): EntityRepository
     {
-        return new class($member) extends EntityRepository {
-            public function __construct(private readonly ?Member $member)
-            {
-            }
-            public function find($id, $lockMode = null, $lockVersion = null): ?Member
-            {
-                return $this->member;
-            }
-        };
+        $repository = $this->createStub(EntityRepository::class);
+        $repository->method('find')->willReturn($member);
+
+        return $repository;
     }
 }
