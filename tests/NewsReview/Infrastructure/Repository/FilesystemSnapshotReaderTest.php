@@ -5,6 +5,7 @@ namespace App\Tests\NewsReview\Infrastructure\Repository;
 
 use App\NewsReview\Domain\Snapshot\PublisherList;
 use App\NewsReview\Domain\Snapshot\Ranking;
+use App\NewsReview\Domain\Snapshot\SnapshotsUnavailable;
 use App\NewsReview\Infrastructure\Repository\FilesystemSnapshotReader;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -50,6 +51,17 @@ class FilesystemSnapshotReaderTest extends TestCase
         );
 
         self::assertSame([], $reader->read('1999-01-01'));
+    }
+
+    public function test_a_store_that_is_not_there_is_not_an_empty_day(): void
+    {
+        $reader = new FilesystemSnapshotReader(
+            projectDir: $this->projectDir . '/elsewhere',
+            logger: new NullLogger(),
+        );
+
+        $this->expectException(SnapshotsUnavailable::class);
+        $reader->read('2026-05-02');
     }
 
     public function test_reads_other_lists_from_files_named_after_them(): void

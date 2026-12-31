@@ -49,6 +49,11 @@ services:
             $projectDir: '%kernel.project_dir%'
             $logger: '@logger'
 
+    App\Healthcheck\Infrastructure\Controller\StoredDaysHealthcheckController:
+        tags: ['controller.service_arguments']
+        arguments:
+            $snapshots: '@App\NewsReview\Infrastructure\Repository\FilesystemSnapshotReader'
+
     App\NewsReview\Domain\Snapshot\OutletAvatars:
         class: App\NewsReview\Infrastructure\Repository\DbalOutletAvatars
         arguments:

@@ -65,6 +65,12 @@ class InMemoryRedisCache extends RedisCache
         unset(self::$store[$key]);
     }
 
+    /** @return array<string, array{value: string, expires_at: int}> */
+    public static function entries(): array
+    {
+        return self::$store;
+    }
+
     public static function reset(): void
     {
         self::$store = [];
