@@ -32,6 +32,10 @@ jobs:
             | docker login ghcr.io --username '${{ github.actor }}' --password-stdin
       - name: Check the pinned base images still exist
         run: ./provisioning/containers/service/assert-pinned-images-resolve.sh
+      - name: Check a deployment can take over what the install step leaves
+        timeout-minutes: 2
+        run: ./provisioning/containers/app/assert-release-handover.sh
+
       - name: Copy test environment variables configuration file
         run: |
           cp $GITHUB_WORKSPACE/.env.test.dist $GITHUB_WORKSPACE/.env.test.local
@@ -82,7 +86,7 @@ jobs:
         timeout-minutes: 5
         run: php bin/phpstan analyse --no-progress --error-format=github
 
-      # Mirror the prod deploy's autoloader (provisioning/containers/_scripts/requirements.sh
+      # Mirror the prod deploy's autoloader (provisioning/containers/_scripts/deploy-requirements.sh
       # runs `composer install --no-dev --classmap-authoritative`). Without
       # this, CI uses PSR-4 fallback and never sees classes that exist in
       # src/ but are missing from the optimised classmap — exactly the

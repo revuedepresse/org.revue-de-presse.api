@@ -9,7 +9,7 @@ html_errors                 = on
 output_buffering            = on
 short_open_tag              = off
 
-;; Uncomment to enable xdebug in development environment  
+;; Build with BUILD_XDEBUG=1, then uncomment to enable xdebug in development environment  
 ;; xdebug.client_host          = host.docker.internal
 ;; xdebug.idekey               = PHPSTORM
 ;; xdebug.log_level            = 7
