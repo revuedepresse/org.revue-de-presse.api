@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Newsletter\Infrastructure\Console;
 
+use App\Newsletter\Infrastructure\Crypto\AddressHashKey;
 use App\Newsletter\Infrastructure\Crypto\StaticEncryptionKey;
 use App\Newsletter\Infrastructure\Doctrine\Type\EncryptedStringType;
 use Doctrine\DBAL\Connection;
@@ -21,6 +22,7 @@ final class RotateEncryptionKeyCommand extends Command
     public function __construct(
         private readonly Connection $connection,
         private readonly StaticEncryptionKey $key,
+        private readonly AddressHashKey $hashKey,
     ) { parent::__construct(); }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -48,7 +50,7 @@ final class RotateEncryptionKeyCommand extends Command
         foreach ($this->connection->fetchAllAssociative(self::ROWS) as $row) {
             $raw = self::bytes($row['email_encrypted']);
             $address = EncryptedStringType::decrypt($raw, $this->key->primary()) ?? EncryptedStringType::decrypt($raw, $next);
-            if ($address === null || !hash_equals((string) $row['email_hash'], hash('sha256', $address))) {
+            if ($address === null || !$this->hashKey->matches((string) $row['email_hash'], hash('sha256', $address))) {
                 throw new \RuntimeException(sprintf('row %s (%s) does not open with either key', $row['email_hash'], $row['edition']));
             }
 
@@ -63,7 +65,7 @@ final class RotateEncryptionKeyCommand extends Command
         $count = 0;
         foreach ($this->connection->fetchAllAssociative(self::ROWS) as $row) {
             $address = EncryptedStringType::decrypt(self::bytes($row['email_encrypted']), $next);
-            if ($address === null || !hash_equals((string) $row['email_hash'], hash('sha256', $address))) {
+            if ($address === null || !$this->hashKey->matches((string) $row['email_hash'], hash('sha256', $address))) {
                 throw new \RuntimeException(sprintf('row %s (%s) does not open with the next key', $row['email_hash'], $row['edition']));
             }
             $count++;

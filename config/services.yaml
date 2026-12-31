@@ -58,6 +58,10 @@ services:
             $base64PrimaryKey: '%env(NEWSLETTER_ENCRYPTION_KEY)%'
             $base64NextKey: '%env(default::NEWSLETTER_ENCRYPTION_KEY_NEXT)%'
 
+    App\Newsletter\Infrastructure\Crypto\AddressHashKey:
+        arguments:
+            $base64Key: '%env(default::NEWSLETTER_ADDRESS_HASH_KEY)%'
+
     App\Newsletter\Infrastructure\Doctrine\BootEncryptedStringType:
         arguments: ['@App\Newsletter\Infrastructure\Crypto\StaticEncryptionKey']
         tags:
@@ -108,6 +112,8 @@ services:
             $newsletterLockFactory: '@lock.newsletter.factory'
 
     App\Newsletter\Infrastructure\Console\RotateEncryptionKeyCommand: ~
+
+    App\Newsletter\Infrastructure\Console\SealAddressHashesCommand: ~
 
     App\Newsletter\Domain\Service\SubscriberConfirmer: ~
 

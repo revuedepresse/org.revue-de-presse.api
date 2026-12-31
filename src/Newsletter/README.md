@@ -10,6 +10,7 @@ Daily-report mailer. See the design at
 - `bin/console newsletter:list [--status=active|pending|unsubscribed]` — list.
 - `bin/console newsletter:send-daily [--date=YYYY-MM-DD] [--edition=fr|coop-medias] [--dry-run]` — cron entry; every edition unless `--edition` is given.
 - `bin/console newsletter:rotate-encryption-key` — re-encrypt rows with NEXT key.
+- `bin/console newsletter:seal-address-hashes` — seal the stored address hashes with their key.
 - `bin/console newsletter:check-design-tokens` — audit design tokens against the source-of-truth JSON (read-only; reports drift).
 
 ## Editions
@@ -158,6 +159,18 @@ prod.
 ```cron
 30 5 * * *  rdp-api  cd /opt/rdp/api && bin/console newsletter:send-daily >> /var/log/rdp-newsletter/send.log 2>&1
 ```
+
+## Address hash key
+
+Subscribers are looked up, and mail is counted, by a hash of the address. The
+key below seals those hashes, so a copy of the tables cannot confirm a guess.
+
+1. Set `NEWSLETTER_ADDRESS_HASH_KEY` to the output of `openssl rand -base64 32`.
+2. Deploy, then run `bin/console newsletter:seal-address-hashes` once. Rows are
+   found in either form meanwhile.
+
+Keep the key with the backups and never change it: sealed rows cannot be found
+without it. A release older than this key cannot find them either.
 
 ## Key rotation
 
