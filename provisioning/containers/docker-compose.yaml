@@ -15,9 +15,19 @@ services:
             - '../../../shared/:/var/www/shared/'
 
     cache:
-        image: redis:7-bookworm
+        image: redis:7-bookworm@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669
         # Tokens and rate-limit counters: refuse new writes when full, never evict.
-        command: redis-server --appendonly yes --maxmemory 160mb --maxmemory-policy noeviction
+        environment:
+            REDIS_PASSWORD: '${REDIS_PASSWORD:-}'
+        # Through a file in memory, so that no process list shows the password.
+        command:
+            - sh
+            - -c
+            - |
+                rm -f /dev/shm/auth.conf
+                printf 'requirepass "%s"\n' "$${REDIS_PASSWORD}" > /dev/shm/auth.conf
+                chown redis /dev/shm/auth.conf
+                exec docker-entrypoint.sh redis-server /dev/shm/auth.conf --appendonly yes --maxmemory 160mb --maxmemory-policy noeviction
         restart: always
         # Cap container memory, so a runaway process cannot exhaust the
         # host and take the other services down with it. Sized from
@@ -28,8 +38,18 @@ services:
 
     # Readings the service can rebuild: evicted when full, lost on restart.
     highlights-cache:
-        image: redis:7-bookworm
-        command: redis-server --save '' --appendonly no --maxmemory 96mb --maxmemory-policy allkeys-lru
+        image: redis:7-bookworm@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669
+        environment:
+            REDIS_PASSWORD: '${REDIS_PASSWORD:-}'
+        # Through a file in memory, so that no process list shows the password.
+        command:
+            - sh
+            - -c
+            - |
+                rm -f /dev/shm/auth.conf
+                printf 'requirepass "%s"\n' "$${REDIS_PASSWORD}" > /dev/shm/auth.conf
+                chown redis /dev/shm/auth.conf
+                exec docker-entrypoint.sh redis-server /dev/shm/auth.conf --save '' --appendonly no --maxmemory 96mb --maxmemory-policy allkeys-lru
         restart: always
         mem_limit: 160m
 

@@ -7,6 +7,7 @@ use App\Newsletter\Domain\Entity\Subscriber;
 use App\Newsletter\Domain\ValueObject\EmailAddress;
 use App\Newsletter\Domain\ValueObject\OpaqueToken;
 use App\Newsletter\Domain\ValueObject\SubscriberStatus;
+use App\Newsletter\Infrastructure\Crypto\AddressHashKey;
 use App\Newsletter\Infrastructure\Doctrine\BootEncryptedStringType;
 use App\Newsletter\Infrastructure\Repository\DoctrineSubscriberRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -30,7 +31,7 @@ final class DoctrineSubscriberRepositoryTest extends KernelTestCase
         $tool = new SchemaTool($this->em);
         $tool->dropDatabase();
         $tool->createSchema([$this->em->getClassMetadata(Subscriber::class)]);
-        $this->repo = new DoctrineSubscriberRepository($this->em, self::getContainer()->get('doctrine'));
+        $this->repo = new DoctrineSubscriberRepository($this->em, self::getContainer()->get('doctrine'), $this->hashKey());
     }
 
     public function test_save_and_find_by_email_hash(): void
@@ -50,7 +51,30 @@ final class DoctrineSubscriberRepositoryTest extends KernelTestCase
 
         $found = $this->repo->findByEmailHash($email->hash());
         self::assertNotNull($found);
+        self::assertSame($this->hashKey()->seal($email->hash()), $found->emailHash());
+    }
+
+    public function test_a_row_stored_before_the_key_is_found_and_sealed_when_saved(): void
+    {
+        $email = EmailAddress::fromString('alice@example.com');
+        $this->seedSubscriber('alice@example.com', confirm: false);
+        $this->em->getConnection()->executeStatement('UPDATE newsletter_subscribers SET email_hash = ?', [$email->hash()]);
+        $this->em->clear();
+
+        $found = $this->repo->findByEmailHash($email->hash());
+        self::assertNotNull($found);
         self::assertSame($email->hash(), $found->emailHash());
+
+        $this->repo->save($found);
+        self::assertSame(
+            $this->hashKey()->seal($email->hash()),
+            $this->em->getConnection()->fetchOne('SELECT email_hash FROM newsletter_subscribers'),
+        );
+    }
+
+    private function hashKey(): AddressHashKey
+    {
+        return new AddressHashKey(base64_encode(str_repeat('a', 32)));
     }
 
     public function test_losing_a_race_to_enrol_leaves_the_repository_usable(): void

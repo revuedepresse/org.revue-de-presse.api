@@ -20,12 +20,15 @@ final class ProvisioningGuardsTest extends TestCase
             self::assertSame('lock.rate_limiter.factory', $limiter['lock_factory'] ?? null, $name);
         }
 
-        self::assertStringStartsWith('redis://', self::yaml('config/packages/lock.yaml')['framework']['lock']['rate_limiter']);
+        self::assertSame('app.redis.connection', self::yaml('config/packages/lock.yaml')['framework']['lock']['rate_limiter']);
     }
 
     public function test_tokens_are_never_evicted_and_readings_always_can_be(): void
     {
         $services = self::yaml('provisioning/containers/docker-compose.yaml')['services'];
+        foreach (['cache', 'highlights-cache'] as $store) {
+            $services[$store]['command'] = implode(' ', $services[$store]['command']);
+        }
 
         self::assertStringContainsString('--maxmemory-policy noeviction', $services['cache']['command']);
         self::assertStringContainsString('--maxmemory-policy allkeys-lru', $services['highlights-cache']['command']);
@@ -35,6 +38,39 @@ final class ProvisioningGuardsTest extends TestCase
         }
         self::assertStringEndsWith('-highlights-cache-1', $services['service']['environment']['HIGHLIGHTS_REDIS_HOST']);
         self::assertContains('highlights-cache', $services['service']['depends_on']);
+    }
+
+    public function test_both_stores_ask_for_the_password_when_there_is_one(): void
+    {
+        $services = self::yaml('provisioning/containers/docker-compose.yaml')['services'];
+
+        foreach (['cache', 'highlights-cache'] as $store) {
+            self::assertSame('${REDIS_PASSWORD:-}', $services[$store]['environment']['REDIS_PASSWORD'], $store);
+            self::assertStringContainsString('requirepass', implode(' ', $services[$store]['command']), $store);
+            self::assertStringNotContainsString('--requirepass', implode(' ', $services[$store]['command']), $store);
+        }
+        foreach (['app.cache.redis', 'app.redis.connection', 'app.cache.highlights'] as $client) {
+            self::assertContains('%redis_password%', self::yaml('config/services.yaml')['services'][$client]['arguments'], $client);
+        }
+    }
+
+    public function test_actions_and_images_are_pinned_to_exact_versions(): void
+    {
+        foreach (glob(self::ROOT . '/.github/workflows/*.yml') ?: [] as $workflow) {
+            preg_match_all('/^\s*(?:- )?uses: (?!\.\/)(\S+)/m', (string) file_get_contents($workflow), $uses);
+            foreach ($uses[1] as $action) {
+                self::assertMatchesRegularExpression('/@[0-9a-f]{40}$/', $action, basename($workflow));
+            }
+        }
+        foreach (['cache', 'highlights-cache'] as $store) {
+            $image = self::yaml('provisioning/containers/docker-compose.yaml')['services'][$store]['image'];
+            self::assertMatchesRegularExpression('/@sha256:[0-9a-f]{64}$/', $image, $store);
+        }
+        preg_match_all('/--from=(\S+:\S+)/', (string) file_get_contents(self::ROOT . '/provisioning/containers/app/Dockerfile'), $copied);
+        self::assertNotEmpty($copied[1]);
+        foreach ($copied[1] as $image) {
+            self::assertMatchesRegularExpression('/@sha256:[0-9a-f]{64}$/', $image);
+        }
     }
 
     public function test_the_pool_hands_that_setting_to_its_workers_and_answers_no_status_page(): void

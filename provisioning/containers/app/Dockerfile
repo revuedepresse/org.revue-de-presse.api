@@ -49,7 +49,7 @@ COPY    --chown=${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID} \
         ./_scripts/install-app-image-requirements.sh \
         /scripts/
 
-COPY    --from=composer:2.9 /usr/bin/composer /usr/bin/composer
+COPY    --from=composer:2.9@sha256:b09bccd91a78fe8a9ab4b33d707b862e8fe54fec17782e32683ad2a69c46867d /usr/bin/composer /usr/bin/composer
 
 RUN     /bin/bash -c 'source /scripts/install-app-image-requirements.sh'
 

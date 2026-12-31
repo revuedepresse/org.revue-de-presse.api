@@ -9,6 +9,7 @@ use App\Newsletter\Domain\Repository\SubscriberRepository;
 use App\Newsletter\Domain\ValueObject\Edition;
 use App\Newsletter\Domain\ValueObject\OpaqueToken;
 use App\Newsletter\Domain\ValueObject\SubscriberStatus;
+use App\Newsletter\Infrastructure\Crypto\AddressHashKey;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
@@ -19,10 +20,13 @@ final class DoctrineSubscriberRepository implements SubscriberRepository
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly ManagerRegistry $doctrine,
+        private readonly AddressHashKey $hashKey,
     ) {}
 
     public function save(Subscriber $subscriber): void
     {
+        $this->em->getClassMetadata(Subscriber::class)
+            ->setFieldValue($subscriber, 'emailHash', $this->hashKey->seal($subscriber->emailHash()));
         $this->em->persist($subscriber);
         try {
             $this->em->flush();
@@ -37,7 +41,7 @@ final class DoctrineSubscriberRepository implements SubscriberRepository
     public function findByEmailHash(string $emailHash, Edition $edition = Edition::FrenchMedia): ?Subscriber
     {
         return $this->em->getRepository(Subscriber::class)
-            ->findOneBy(['emailHash' => $emailHash, 'edition' => $edition]);
+            ->findOneBy(['emailHash' => $this->hashKey->storedForms($emailHash), 'edition' => $edition]);
     }
 
     public function findByConfirmToken(OpaqueToken $token): ?Subscriber

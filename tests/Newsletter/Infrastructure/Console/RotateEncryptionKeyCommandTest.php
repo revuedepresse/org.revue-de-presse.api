@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Tests\Newsletter\Infrastructure\Console;
 
 use App\Newsletter\Infrastructure\Console\RotateEncryptionKeyCommand;
+use App\Newsletter\Infrastructure\Crypto\AddressHashKey;
 use App\Newsletter\Infrastructure\Crypto\StaticEncryptionKey;
 use App\Newsletter\Infrastructure\Doctrine\Type\EncryptedStringType;
 use Doctrine\DBAL\Connection;
@@ -51,9 +52,29 @@ final class RotateEncryptionKeyCommandTest extends TestCase
         self::assertSame(4, $this->rotate(null)->getStatusCode());
     }
 
+    public function test_a_sealed_row_is_rotated_and_one_sealed_with_another_key_is_refused(): void
+    {
+        $this->store('alice@example.com', $this->old);
+        $seal = fn (AddressHashKey $key): int => (int) $this->db->executeStatement(
+            'UPDATE newsletter_subscribers SET email_hash = ?',
+            [$key->seal(hash('sha256', 'alice@example.com'))],
+        );
+
+        $seal(new AddressHashKey(base64_encode(random_bytes(32))));
+        self::assertSame(1, $this->rotate($this->new)->getStatusCode());
+
+        $seal($this->hashKey());
+        self::assertSame(0, $this->rotate($this->new)->getStatusCode());
+    }
+
+    private function hashKey(): AddressHashKey
+    {
+        return new AddressHashKey(base64_encode(str_repeat('a', 32)));
+    }
+
     private function rotate(?string $next): CommandTester
     {
-        $tester = new CommandTester(new RotateEncryptionKeyCommand($this->db, new StaticEncryptionKey($this->old, $next)));
+        $tester = new CommandTester(new RotateEncryptionKeyCommand($this->db, new StaticEncryptionKey($this->old, $next), $this->hashKey()));
         $tester->execute([]);
 
         return $tester;

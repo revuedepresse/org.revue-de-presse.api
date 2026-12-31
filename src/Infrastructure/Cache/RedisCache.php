@@ -3,7 +3,6 @@
 namespace App\Infrastructure\Cache;
 
 use Predis\Client;
-use Symfony\Component\Cache\Adapter\RedisAdapter;
 
 class RedisCache
 {
@@ -12,12 +11,8 @@ class RedisCache
      */
     private $client;
 
-    public function __construct($host, $port) {
-        $this->client = RedisAdapter::createConnection(sprintf(
-        'redis://%s:%s',
-            $host,
-            $port
-        ));
+    public function __construct($host, $port, #[\SensitiveParameter] ?string $password = null) {
+        $this->client = RedisConnection::open($host, $port, $password);
     }
 
     public function getClient()

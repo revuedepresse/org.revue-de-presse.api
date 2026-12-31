@@ -6,6 +6,8 @@ namespace App\Newsletter\Infrastructure\Repository;
 use App\Newsletter\Domain\Service\ConfirmationMailAllowance;
 use App\Newsletter\Domain\ValueObject\Edition;
 use App\Newsletter\Domain\ValueObject\EmailAddress;
+use App\Newsletter\Infrastructure\Crypto\AddressHashKey;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Ulid;
@@ -19,6 +21,7 @@ final class DbalConfirmationMailAllowance implements ConfirmationMailAllowance
     public function __construct(
         private readonly Connection $connection,
         private readonly ClockInterface $clock,
+        private readonly AddressHashKey $hashKey,
     ) {}
 
     public function take(EmailAddress $email, Edition $edition): bool
@@ -35,14 +38,15 @@ final class DbalConfirmationMailAllowance implements ConfirmationMailAllowance
         $id = (string) new Ulid();
         $this->connection->insert(self::TABLE, [
             'id' => $id,
-            'mailbox_hash' => $email->mailboxHash(),
+            'mailbox_hash' => $this->hashKey->seal($email->mailboxHash()),
             'edition' => $edition->value,
             'requested_at' => $now->format('Y-m-d H:i:sP'),
         ]);
 
         $taken = (int) $this->connection->fetchOne(
-            sprintf('SELECT COUNT(*) FROM %s WHERE mailbox_hash = :mailbox AND edition = :edition', self::TABLE),
-            ['mailbox' => $email->mailboxHash(), 'edition' => $edition->value],
+            sprintf('SELECT COUNT(*) FROM %s WHERE mailbox_hash IN (:mailbox) AND edition = :edition', self::TABLE),
+            ['mailbox' => $this->hashKey->storedForms($email->mailboxHash()), 'edition' => $edition->value],
+            ['mailbox' => ArrayParameterType::STRING],
         );
 
         if ($taken <= self::PER_DAY) {
