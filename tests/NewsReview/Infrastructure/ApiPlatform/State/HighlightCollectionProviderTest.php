@@ -7,7 +7,10 @@ use ApiPlatform\Metadata\GetCollection;
 use App\NewsReview\Domain\Model\HighlightDto;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightFilters;
 use App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer;
+use App\NewsReview\Domain\Snapshot\SnapshotReader;
 use App\NewsReview\Infrastructure\ApiPlatform\State\HighlightCollectionProvider;
+use App\NewsReview\Infrastructure\Repository\FilesystemSnapshotReader;
+use App\Tests\Infrastructure\Cache\InMemoryRedisCache;
 use App\NewsReview\Domain\Publication\LinkCard;
 use App\Tests\NewsReview\Infrastructure\Publication\InMemoryLinkCards;
 use App\Tests\NewsReview\Infrastructure\Repository\InMemoryCurrentDayReader;
@@ -17,6 +20,7 @@ use Psr\Log\NullLogger;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 class HighlightCollectionProviderTest extends TestCase
 {
@@ -86,6 +90,58 @@ class HighlightCollectionProviderTest extends TestCase
 
         $this->expectException(BadRequestHttpException::class);
         $ask('&term=' . str_repeat('x', 201));
+    }
+
+    public function test_a_past_day_without_posts_is_kept_a_minute_and_one_with_posts_an_hour(): void
+    {
+        $ttlOf = static function (string $day, array $snapshots): int {
+            InMemoryRedisCache::reset();
+            $stack = new RequestStack();
+            $stack->push(Request::create(sprintf('/api/highlights?startDate=%1$s&endDate=%1$s', $day)));
+            $provider = self::providerReading(new InMemorySnapshotReader($snapshots), $stack);
+            iterator_to_array($provider->provide(new GetCollection(uriTemplate: '/highlights')));
+
+            $entries = InMemoryRedisCache::entries();
+            self::assertCount(1, $entries);
+
+            return array_values($entries)[0]['expires_at'] - time();
+        };
+        $row = ['screen_name' => 'a', 'reposts' => 1, 'likes' => 2, 'text' => 'hi', 'publication_id' => 'at://did/x/p1', 'publicationDateTime' => '2026-04-03T10:00:00+02:00'];
+
+        self::assertEqualsWithDelta(60, $ttlOf('2026-04-03', []), 2);
+        self::assertEqualsWithDelta(3600, $ttlOf('2026-04-03', ['2026-04-03' => [$row]]), 2);
+    }
+
+    public function test_days_that_cannot_be_read_are_an_error_and_never_kept(): void
+    {
+        InMemoryRedisCache::reset();
+        $stack = new RequestStack();
+        $stack->push(Request::create('/api/highlights?startDate=2026-04-04&endDate=2026-04-04'));
+        $provider = self::providerReading(new FilesystemSnapshotReader('/nowhere', new NullLogger()), $stack);
+
+        try {
+            iterator_to_array($provider->provide(new GetCollection(uriTemplate: '/highlights')));
+            self::fail('An unreadable store was answered as an empty day.');
+        } catch (ServiceUnavailableHttpException $exception) {
+            self::assertSame(503, $exception->getStatusCode());
+        }
+
+        self::assertSame([], InMemoryRedisCache::entries());
+    }
+
+    private static function providerReading(SnapshotReader $reader, RequestStack $stack): HighlightCollectionProvider
+    {
+        return new HighlightCollectionProvider(
+            $reader,
+            new HighlightFilters(),
+            new HighlightNormalizer(),
+            new InMemoryRedisCache(),
+            $stack,
+            new NullLogger(),
+            apiEnv: 'prod',
+            currentDay: new InMemoryCurrentDayReader(),
+            cards: new InMemoryLinkCards(),
+        );
     }
 
     public function test_empty_snapshot_returns_empty_collection(): void

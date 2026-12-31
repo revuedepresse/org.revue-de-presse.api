@@ -14,6 +14,7 @@ use App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer;
 use App\NewsReview\Domain\Snapshot\PublisherList;
 use App\NewsReview\Domain\Snapshot\Ranking;
 use App\NewsReview\Domain\Snapshot\SnapshotReader;
+use App\NewsReview\Domain\Snapshot\SnapshotsUnavailable;
 use App\NewsReview\Domain\Snapshot\UnknownPublisherList;
 use App\NewsReview\Domain\Snapshot\UnknownRanking;
 use App\NewsReview\Infrastructure\Repository\CacheKey\HighlightCacheKey;
@@ -22,6 +23,7 @@ use App\Infrastructure\Cache\RedisCache;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 /**
  * @implements ProviderInterface<HighlightDto>
@@ -30,6 +32,7 @@ final class HighlightCollectionProvider implements ProviderInterface
 {
     private const SETTLED_TTL = 3600;
     private const LIVE_TTL = 60;
+    private const EMPTY_TTL = 60;
     private const MAX_ITEMS_PER_PAGE = 100;
     private const MAX_TERM_LENGTH = 200;
     private const MAX_AGGREGATES = 50;
@@ -49,6 +52,18 @@ final class HighlightCollectionProvider implements ProviderInterface
     }
 
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): iterable
+    {
+        try {
+            return $this->highlights();
+        } catch (SnapshotsUnavailable $exception) {
+            $this->logger->critical($exception->getMessage());
+
+            throw new ServiceUnavailableHttpException(null, $exception->getMessage(), $exception);
+        }
+    }
+
+    /** @return iterable<HighlightDto> */
+    private function highlights(): iterable
     {
         $request = $this->requestStack->getCurrentRequest();
         $query = $request !== null ? $request->query->all() : [];
@@ -79,9 +94,16 @@ final class HighlightCollectionProvider implements ProviderInterface
             $this->setCacheLabel('miss');
             $fresh = iterator_to_array($this->loadFresh($params));
             $rawForCache = array_map(static fn(HighlightDto $d): array => (array) $d, $fresh);
-            $client->setex($key, $live ? self::LIVE_TTL : self::SETTLED_TTL, json_encode($rawForCache, JSON_THROW_ON_ERROR));
+            $ttl = match (true) {
+                $live         => self::LIVE_TTL,
+                $fresh === [] => self::EMPTY_TTL,
+                default       => self::SETTLED_TTL,
+            };
+            $client->setex($key, $ttl, json_encode($rawForCache, JSON_THROW_ON_ERROR));
 
             return $fresh;
+        } catch (SnapshotsUnavailable $exception) {
+            throw $exception;
         } catch (\Throwable $exception) {
             $this->logger->warning('redis read-through unavailable', ['error' => $exception->getMessage()]);
             $this->setCacheLabel('error');

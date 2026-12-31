@@ -6,7 +6,9 @@ namespace App\NewsReview\Domain\Snapshot;
 interface SnapshotReader
 {
     /**
-     * @return array<int|string, mixed>
+     * @return array<int|string, mixed> empty for a day that has nothing stored
+     *
+     * @throws SnapshotsUnavailable when the stored days cannot be read
      */
     public function read(
         string $date,
