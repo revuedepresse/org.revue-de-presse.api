@@ -32,39 +32,26 @@ final class HighlightCacheKey
 
     public static function from(array $queryParams): string
     {
-        $parts = [
-            self::dateHour($queryParams['startDate'] ?? null),
-            self::dateHour($queryParams['endDate'] ?? null),
-            'page='   . ($queryParams['page']         ?? 1),
-            'items='  . ($queryParams['itemsPerPage'] ?? 25),
-            'rt='     . (int) (bool) ($queryParams['includeRetweets'] ?? 0),
-            'media='  . (int) !(bool) ($queryParams['excludeMedia']   ?? 0),
-            'ds='     . (int) (bool) ($queryParams['distinctSources'] ?? 0),
-            'term='   . (string) ($queryParams['term'] ?? ''),
-            'aggs='   . self::sortedCsv($queryParams['selectedAggregates'] ?? []),
-        ];
-
-        // Appended only for the lists added after French media, so the keys
-        // already cached for French media stay valid.
         $list = $queryParams['list'] ?? PublisherList::FrenchMedia;
-        if ($list instanceof PublisherList && $list !== PublisherList::FrenchMedia) {
-            $parts[] = 'list=' . $list->value;
-        }
-
-        // Same for rankings: first-sighting keeps the keys cached before rankings existed.
         $ranking = $queryParams['ranking'] ?? Ranking::FirstSighting;
-        if ($ranking instanceof Ranking && $ranking !== Ranking::FirstSighting) {
-            $parts[] = 'ranking=' . $ranking->value;
-        }
-
         // A defaulted ranking may hold another ranking's posts on days it has
         // none, which a ranking asked for by name must never be served.
         $fallback = $queryParams['rankingFallback'] ?? null;
-        if ($fallback instanceof Ranking) {
-            $parts[] = 'fallback=' . $fallback->value;
-        }
 
-        return sha1(implode(';', $parts));
+        // Encoded, not joined: no value can spell out another field.
+        return sha1(json_encode([
+            'start'    => self::dateHour($queryParams['startDate'] ?? null),
+            'end'      => self::dateHour($queryParams['endDate'] ?? null),
+            'items'    => (int) ($queryParams['itemsPerPage'] ?? 25),
+            'rt'       => (bool) ($queryParams['includeRetweets'] ?? false),
+            'media'    => !(bool) ($queryParams['excludeMedia'] ?? false),
+            'ds'       => (bool) ($queryParams['distinctSources'] ?? false),
+            'term'     => (string) ($queryParams['term'] ?? ''),
+            'aggs'     => self::sorted($queryParams['selectedAggregates'] ?? []),
+            'list'     => $list instanceof PublisherList ? $list->value : null,
+            'ranking'  => $ranking instanceof Ranking ? $ranking->value : null,
+            'fallback' => $fallback instanceof Ranking ? $fallback->value : null,
+        ], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
     }
 
     private static function dateHour(mixed $date): string
@@ -76,11 +63,12 @@ final class HighlightCacheKey
         return '';
     }
 
-    private static function sortedCsv(array $values): string
+    /** @return list<string> */
+    private static function sorted(array $values): array
     {
         $sorted = array_values(array_map('strval', $values));
         sort($sorted);
 
-        return implode(',', $sorted);
+        return $sorted;
     }
 }

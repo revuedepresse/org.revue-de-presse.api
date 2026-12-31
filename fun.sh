@@ -79,6 +79,13 @@ function clear_cache() {
         cache \
         redis-cli FLUSHALL
 
+    docker compose \
+        -f ./provisioning/containers/docker-compose.yaml \
+        -f ./provisioning/containers/docker-compose.override.yaml \
+        exec \
+        highlights-cache \
+        redis-cli FLUSHALL
+
     printf '%s.%s' 'Finished flushing Redis cache' $'\n'
 }
 
@@ -167,6 +174,13 @@ function guard_against_missing_variables() {
         kill -s TERM $service_pid
 
         return 1
+
+    fi
+
+    if [ -z "${TRUSTED_PROXIES:-}" ];
+    then
+
+        printf '%s%s' 'TRUSTED_PROXIES is empty: behind a proxy, every visitor would share one rate limit.' $'\n' 1>&2
 
     fi
 }
@@ -482,6 +496,14 @@ function set_file_permissions() {
     if [ ! -d "${temporary_directory}" ];
     then
         printf 'A %s is expected as %s (%s).%s' 'directory' '1st argument' 'temporary directory file path' $'\n'
+
+        return 1;
+    fi
+
+    # A root container is about to change modes below this path.
+    if [ -L "${temporary_directory}" ] || { [ -k "$(dirname "${temporary_directory}")" ] && [ ! -O "${temporary_directory}" ]; };
+    then
+        printf 'Refusing "%s": it is a symbolic link, or belongs to someone else in a shared directory.%s' "${temporary_directory}" $'\n'
 
         return 1;
     fi

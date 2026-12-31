@@ -1,20 +1,20 @@
 parameters:
-    main_log_level: debug
+    main_log_level: notice
     monolog_flat_logging_handler:
         type:     stream
         path:     "%kernel.logs_dir%/%kernel.environment%.log"
         level:    "%main_log_level%"
     monolog_json_logging_handler:
-        type:     stream
+        type:     rotating_file
         path:     "%kernel.logs_dir%/%kernel.environment%.json"
-        level:    info
+        max_files: 30
+        level:    "%main_log_level%"
         formatter: monolog.formatter.json
 
 monolog:
     handlers:
         main:
             type:    group
-            action_level: debug
             members: [json, flat]
         json: '%monolog_json_logging_handler%'
         flat: '%monolog_flat_logging_handler%'

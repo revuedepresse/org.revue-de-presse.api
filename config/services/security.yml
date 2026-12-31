@@ -80,7 +80,7 @@ services:
             $reader:       '@App\NewsReview\Domain\Snapshot\SnapshotReader'
             $filters:      '@App\NewsReview\Domain\Snapshot\Filter\HighlightFilters'
             $normalizer:   '@App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer'
-            $redis:        '@App\Infrastructure\Cache\RedisCache'
+            $redis:        '@app.cache.highlights'
             $requestStack: '@request_stack'
             $logger:       '@logger'
             $apiEnv:       '%kernel.environment%'
@@ -174,7 +174,7 @@ services:
 
     App\NewsReview\Infrastructure\Cache\RedisHighlightCacheStore:
         arguments:
-            $redis: '@App\Infrastructure\Cache\RedisCache'
+            $redis: '@app.cache.highlights'
 
     App\NewsReview\Infrastructure\Console\BustHighlightsCacheCommand:
         arguments:
