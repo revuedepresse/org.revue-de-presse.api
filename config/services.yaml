@@ -15,6 +15,14 @@ services:
 
     App\Infrastructure\Cache\RedisCache: '@app.cache.redis'
 
+    # Readings that can be rebuilt, kept apart from the tokens and counters
+    # that must not be evicted. The same instance unless one is named.
+    app.cache.highlights:
+        class: '%redis_cache.class%'
+        arguments:
+            - '%env(default:redis_host:HIGHLIGHTS_REDIS_HOST)%'
+            - "%redis_port%"
+
     App\NewsReview\Domain\Homepage\HomepageStore: '@App\NewsReview\Infrastructure\Cache\RedisHomepageStore'
     App\NewsReview\Domain\Replay\RankingFrameStore: '@App\NewsReview\Infrastructure\Database\DbalRankingFrameStore'
 
@@ -71,6 +79,13 @@ services:
     App\Newsletter\Infrastructure\Mail\MailDeliveryRecorder:
         tags:
             - { name: 'kernel.event_subscriber' }
+
+    App\Newsletter\Infrastructure\Repository\DbalConfirmationMailAllowance: ~
+
+    App\Newsletter\Domain\Service\ConfirmationMailAllowance:
+        alias: App\Newsletter\Infrastructure\Repository\DbalConfirmationMailAllowance
+
+    App\Newsletter\Infrastructure\Http\DeferredSignUps: ~
 
     App\Newsletter\Infrastructure\Service\RandomTokenGenerator: ~
 
@@ -149,6 +164,7 @@ services:
             $newsletterPublicLimiter: '@limiter.newsletter_public'
             $newsletterUnsubscribePostLimiter: '@limiter.newsletter_unsubscribe_post'
             $newsletterSubscribePostLimiter: '@limiter.newsletter_subscribe_post'
+            $logger: '@logger'
         tags:
             - { name: 'kernel.event_listener', event: 'kernel.request', priority: 256 }
 

@@ -56,6 +56,38 @@ class HighlightCollectionProviderTest extends TestCase
         self::assertSame('a', $items[0]->screenName);
     }
 
+    public function test_a_blank_aggregate_is_no_selection_and_free_text_is_never_cached(): void
+    {
+        $row = static fn(string $text): array => ['screen_name' => $text, 'reposts' => 1, 'likes' => 2, 'text' => $text, 'publication_id' => 'at://did/x/' . $text, 'publicationDateTime' => '2026-04-02T10:00:00+02:00'];
+        $ask = static function (string $query) use ($row): array {
+            $request = Request::create('/api/highlights?startDate=2026-04-02&endDate=2026-04-02' . $query);
+            $stack = new RequestStack();
+            $stack->push($request);
+            $provider = new HighlightCollectionProvider(
+                new InMemorySnapshotReader(['2026-04-02' => [$row('one'), $row('two')]]),
+                new HighlightFilters(),
+                new HighlightNormalizer(),
+                new \App\Tests\Infrastructure\Cache\InMemoryRedisCache(),
+                $stack,
+                new NullLogger(),
+                apiEnv: 'prod',
+                currentDay: new InMemoryCurrentDayReader(),
+                cards: new InMemoryLinkCards(),
+            );
+
+            return [count([...$provider->provide(new GetCollection(uriTemplate: '/highlights'))]), $request->attributes->get('_highlights_cache')];
+        };
+
+        self::assertSame([2, 'miss'], $ask('&selectedAggregates[]='));
+        self::assertSame([2, 'hit'], $ask(''));
+        self::assertSame([2, 'hit'], $ask('&page=2&page=999&unknown=x'));
+        self::assertSame([1, 'bypass'], $ask('&term=one'));
+        self::assertSame([0, 'bypass'], $ask('&selectedAggregates[]=;list%3Dcoop-medias'));
+
+        $this->expectException(BadRequestHttpException::class);
+        $ask('&term=' . str_repeat('x', 201));
+    }
+
     public function test_empty_snapshot_returns_empty_collection(): void
     {
         $reader = new InMemorySnapshotReader();

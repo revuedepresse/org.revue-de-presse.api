@@ -7,6 +7,7 @@ use App\Newsletter\Domain\Repository\MailDeliveryLog;
 use App\Newsletter\Domain\ValueObject\MailDelivery;
 use App\Newsletter\Domain\ValueObject\MailOutcome;
 use App\Newsletter\Domain\ValueObject\MailPurpose;
+use App\Newsletter\Infrastructure\Logging\AddressMasker;
 use DateTimeImmutable;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -72,7 +73,7 @@ final class MailDeliveryRecorder implements EventSubscriberInterface
             edition: $this->headerOf($message, 'X-Rdp-Edition'),
             // The message of the exception only: its trace can carry the
             // address and the token, and this row is kept to be read.
-            error: mb_substr($event->getError()->getMessage(), 0, 500),
+            error: mb_substr(AddressMasker::mask($event->getError()->getMessage()), 0, 500),
             occurredAt: $this->now(),
         ));
     }

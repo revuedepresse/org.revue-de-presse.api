@@ -19,6 +19,8 @@ final class BlueskyInteractions implements Interactions
     private const CONSTELLATION = 'https://constellation.microcosm.blue/links';
     private const USER_AGENT = 'revue-de-presse.org end-of-day rebuild (+https://revue-de-presse.org)';
     private const ATTEMPTS = 4;
+    // 100 interactions a page.
+    private const MAX_PAGES = 1000;
 
     public function __construct(
         private readonly HttpClientInterface $httpClient,
@@ -48,6 +50,7 @@ final class BlueskyInteractions implements Interactions
     {
         $times = [];
         $cursor = null;
+        $pages = 0;
         do {
             $body = $this->get(self::CONSTELLATION . '?' . http_build_query(array_filter([
                 'target' => $uri,
@@ -60,8 +63,9 @@ final class BlueskyInteractions implements Interactions
             foreach ($records as $record) {
                 $times[] = Tid::createdAt((string) ($record['rkey'] ?? ''));
             }
+            $previous = $cursor;
             $cursor = $body['cursor'] ?? null;
-        } while ($cursor !== null && $cursor !== '' && $records !== []);
+        } while ($records !== [] && self::hasNextPage($cursor, $previous, ++$pages));
 
         return $times;
     }
@@ -70,6 +74,7 @@ final class BlueskyInteractions implements Interactions
     {
         $times = [];
         $cursor = null;
+        $pages = 0;
         do {
             $body = $this->get(self::APP_VIEW . 'app.bsky.feed.getLikes?' . http_build_query(array_filter([
                 'uri' => $uri,
@@ -78,12 +83,36 @@ final class BlueskyInteractions implements Interactions
             ])));
             $likes = $body['likes'] ?? [];
             foreach ($likes as $like) {
-                $times[] = new \DateTimeImmutable((string) $like['createdAt']);
+                $times[] = self::likedAt($like);
             }
+            $previous = $cursor;
             $cursor = $body['cursor'] ?? null;
-        } while ($cursor !== null && $cursor !== '' && $likes !== []);
+        } while ($likes !== [] && self::hasNextPage($cursor, $previous, ++$pages));
 
         return $times;
+    }
+
+    private static function hasNextPage(mixed $cursor, mixed $previous, int $pagesRead): bool
+    {
+        return $cursor !== null && $cursor !== '' && $cursor !== $previous && $pagesRead < self::MAX_PAGES;
+    }
+
+    /**
+     * The later of the time the liker wrote and the time the service saw it,
+     * so a like cannot be dated back before a cut-off.
+     *
+     * @param array<string, mixed> $like
+     */
+    private static function likedAt(array $like): ?\DateTimeImmutable
+    {
+        try {
+            $created = new \DateTimeImmutable((string) ($like['createdAt'] ?? 'missing'));
+            $indexed = isset($like['indexedAt']) ? new \DateTimeImmutable((string) $like['indexedAt']) : $created;
+        } catch (\Exception) {
+            return null;
+        }
+
+        return max($created, $indexed);
     }
 
     /** @return array<string, mixed> */
@@ -98,6 +127,7 @@ final class BlueskyInteractions implements Interactions
                 $response = $this->httpClient->request('GET', $url, [
                     'headers' => ['User-Agent' => self::USER_AGENT, 'Accept' => 'application/json'],
                     'timeout' => 30,
+                    'max_redirects' => 0,
                 ]);
                 $status = $response->getStatusCode();
                 if ($status === 429 || $status >= 500) {

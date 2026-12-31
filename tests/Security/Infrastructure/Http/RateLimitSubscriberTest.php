@@ -100,6 +100,38 @@ class RateLimitSubscriberTest extends TestCase
         self::assertNull($b->getResponse(), 'Second IP should have its own bucket');
     }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('spellings')]
+    public function test_every_spelling_of_the_mint_path_spends_the_mint_budget(string $path): void
+    {
+        $subscriber = new RateLimitSubscriber(
+            tokenMintLimiterFactory: $this->permissiveFactory('token_mint'),
+            deviceTokenMintLimiterFactory: $this->tightFactory('device_token_mint', limit: 1),
+            highlightsLimiterFactory: $this->permissiveFactory('highlights'),
+            docsLimiterFactory: $this->permissiveFactory('docs'),
+            logger: new NullLogger(),
+            enabled: true,
+        );
+
+        $subscriber->onKernelRequest($this->makeEvent('POST', '/api/device-tokens', '2001:db8::1'));
+        $second = $this->makeEvent('POST', $path, '2001:db8:0:0:1:2:3:4');
+        $subscriber->onKernelRequest($second);
+
+        self::assertSame(429, $second->getResponse()?->getStatusCode());
+    }
+
+    public static function spellings(): array
+    {
+        return [['/api/device-tokens'], ['/%61pi/device-tokens'], ['/api/device%2Dtokens'], ['/api/device-tokens.json']];
+    }
+
+    public function test_ipv4_addresses_written_as_ipv6_keep_their_own_budget(): void
+    {
+        $request = Request::create('/');
+        $request->server->set('REMOTE_ADDR', '::ffff:203.0.113.5');
+
+        self::assertSame('ip4:203.0.113.5', \App\Security\Infrastructure\Http\ClientAddressKey::of($request));
+    }
+
     private function permissiveFactory(string $name): RateLimiterFactory
     {
         return new RateLimiterFactory(

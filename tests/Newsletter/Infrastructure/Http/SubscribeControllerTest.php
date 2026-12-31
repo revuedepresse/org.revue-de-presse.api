@@ -10,13 +10,11 @@ use App\Newsletter\Domain\ValueObject\EmailAddress;
 use App\Newsletter\Domain\ValueObject\OpaqueToken;
 use App\Newsletter\Domain\ValueObject\SubscriberStatus;
 use App\Newsletter\Infrastructure\Doctrine\BootEncryptedStringType;
+use App\Tests\Newsletter\Infrastructure\NewsletterSchema;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Mime\Email;
-use Symfony\Component\RateLimiter\RateLimiterFactory;
-use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 use Symfony\Component\Uid\Ulid;
 
 final class SubscribeControllerTest extends WebTestCase
@@ -95,19 +93,54 @@ final class SubscribeControllerTest extends WebTestCase
     public function test_confirmation_emails_per_address_are_capped(): void
     {
         $client = $this->client();
-        // The array cache pool behind the real limiter is reset between
-        // requests, so swap in a storage that survives them.
-        self::getContainer()->set('limiter.newsletter_subscribe_email', new RateLimiterFactory(
-            ['id' => 'newsletter_subscribe_email', 'policy' => 'fixed_window', 'limit' => 3, 'interval' => '1 day'],
-            new InMemoryStorage(),
-        ));
-
         for ($i = 0; $i < 3; $i++) {
             $this->subscribe($client, 'alice@revue-de-presse.org');
             self::assertEmailCount(1);
         }
 
         $this->subscribe($client, 'alice@revue-de-presse.org');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('body', 'boîte de réception');
+        self::assertEmailCount(0);
+    }
+
+    public function test_sub_addresses_of_one_mailbox_share_its_cap(): void
+    {
+        $client = $this->client();
+        foreach (['a', 'b', 'c'] as $tag) {
+            $this->subscribe($client, sprintf('alice+%s@revue-de-presse.org', $tag));
+            self::assertEmailCount(1);
+        }
+
+        $this->subscribe($client, 'alice+d@revue-de-presse.org');
+        self::assertResponseIsSuccessful();
+        self::assertEmailCount(0);
+    }
+
+    public function test_using_up_one_edition_leaves_the_others_open(): void
+    {
+        $client = $this->client();
+        for ($i = 0; $i < 4; $i++) {
+            $this->subscribe($client, 'alice@revue-de-presse.org');
+        }
+        self::assertEmailCount(0);
+
+        $this->subscribe($client, 'alice@revue-de-presse.org', edition: 'coop-medias');
+        self::assertEmailCount(1);
+    }
+
+    public function test_a_failed_send_answers_the_same_page(): void
+    {
+        $client = $this->client();
+        self::getContainer()->set('mailer.mailer', new class implements \Symfony\Component\Mailer\MailerInterface {
+            public function send(\Symfony\Component\Mime\RawMessage $message, ?\Symfony\Component\Mailer\Envelope $envelope = null): void
+            {
+                throw new \Symfony\Component\Mailer\Exception\TransportException('refused <alice@revue-de-presse.org>');
+            }
+        });
+
+        $this->subscribe($client, 'alice@revue-de-presse.org');
+
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'boîte de réception');
         self::assertEmailCount(0);
@@ -227,9 +260,7 @@ final class SubscribeControllerTest extends WebTestCase
         $client->disableReboot();
         self::getContainer()->get(BootEncryptedStringType::class);
         $em = self::getContainer()->get(EntityManagerInterface::class);
-        $tool = new SchemaTool($em);
-        $tool->dropDatabase();
-        $tool->createSchema([$em->getClassMetadata(Subscriber::class)]);
+        NewsletterSchema::create($em);
         return $client;
     }
 

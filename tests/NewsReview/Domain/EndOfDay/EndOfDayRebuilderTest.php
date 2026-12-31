@@ -70,6 +70,22 @@ final class EndOfDayRebuilderTest extends TestCase
         self::assertLessThanOrEqual(11, count($interactions->timelinesRead));
     }
 
+    public function test_a_time_from_before_the_post_existed_counts_for_nothing(): void
+    {
+        $day = ParisDay::of('2026-10-23');
+        $published = $day->startsAt()->modify('+9 hours');
+        $interactions = new FakeInteractions(['at://a/1' => [
+            [new \DateTimeImmutable('1970-01-01'), $published->modify('-1 minute'), $published->modify('+1 minute')],
+            [$published->modify('-1 hour'), null],
+        ]]);
+
+        $post = (new EndOfDayRebuilder($interactions))
+            ->rebuild($day, [new Candidate('at://a/1', 'a.fr', 7, $published)])
+            ->topTen('midnight')[0];
+
+        self::assertSame([1, 0], [$post->reposts, $post->likes]);
+    }
+
     public function test_reports_every_rebuilt_measurement_for_storage(): void
     {
         $day = ParisDay::of('2026-10-23');

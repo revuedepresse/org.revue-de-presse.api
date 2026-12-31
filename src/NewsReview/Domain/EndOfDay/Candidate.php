@@ -11,6 +11,7 @@ final class Candidate
         public readonly string $handle,
         // The status its first fetched measurement belongs to.
         public readonly ?int $statusId,
+        public readonly ?\DateTimeImmutable $publishedAt = null,
     ) {
     }
 }

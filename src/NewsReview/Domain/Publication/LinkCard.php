@@ -8,8 +8,9 @@ namespace App\NewsReview\Domain\Publication;
  * `app.bsky.embed.external`.
  *
  * Read out of the record the collector stored, which is a Prolog term and not
- * JSON, so it is matched rather than parsed. Two shapes answer to `external`:
- * a card, whose value is a subtree holding `uri` and usually `title`, and the
+ * JSON. Only the post's own embed is read, or the media beside a quoted post:
+ * the card of the quoted post is not this post's. Two shapes answer to
+ * `external`: a card, whose value is a subtree holding `uri` and usually `title`, and the
  * bare `null` the US collector writes for a post that has none. Only the
  * first is a card, and only an http(s) address is one — the `at://` that
  * follows an empty key is the post's own.
@@ -27,19 +28,23 @@ final readonly class LinkCard
 
     public static function fromStoredRecord(string $record): ?self
     {
-        if ($record === '') {
+        $embed = StoredTerm::firstNamed($record, 'embed');
+        $card = $embed?->get('external') ?? $embed?->get('media')?->get('external');
+        $address = $card?->get('uri')?->text();
+
+        if ($address === null || !self::isPlainWebAddress($address)) {
             return null;
         }
 
-        if (preg_match('/t\(external,t\(.*?t\(uri,"(https?:\/\/[^"]+)"/s', $record, $address) !== 1) {
-            return null;
-        }
+        $title = $card->get('title')?->text();
 
-        $title = preg_match('/t\(external,t\(title,"((?:[^"\\\\]|\\\\.)*)"/s', $record, $titled) === 1
-            ? $titled[1]
-            : null;
+        return new self($address, $title === '' ? null : $title);
+    }
 
-        return new self($address[1], $title === '' ? null : $title);
+    /** One a browser and parse_url() read alike, so the site shown is the site opened. */
+    private static function isPlainWebAddress(string $address): bool
+    {
+        return preg_match('#\Ahttps?://[^/?\#@\\\\\s\x00-\x1F\x7F]+(?:[/?\#][^\\\\\s\x00-\x1F\x7F]*)?\z#i', $address) === 1;
     }
 
     /**

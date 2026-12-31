@@ -67,6 +67,36 @@ final class LinkCardTest extends TestCase
         self::assertNull($card->title);
     }
 
+    public function test_the_card_of_a_quoted_post_or_of_a_live_badge_is_not_this_post_s(): void
+    {
+        $card = 't(external,t(title,"Ailleurs",-,t,t(uri,"https://elsewhere.example/a",-,t,t)),-,t,t)';
+
+        self::assertNull(LinkCard::fromStoredRecord("t(embed,t(record,t(value,t(embed,$card,-,t,t),-,t,t),-,t,t),-,t,t)"));
+        self::assertNull(LinkCard::fromStoredRecord("t(embed,t(images,[],-,t,t),-,t,t(status,t(embed,$card,-,t,t),-,t,t))"));
+    }
+
+    public function test_the_card_beside_a_quoted_post_is_this_post_s(): void
+    {
+        $both = 't(embed,t(record,t(uri,"at://quoted",-,t,t),-,t(media,t(external,t(uri,"https://example.org/own",-,t,t),-,t,t),-,t,t),t),-,t,t)';
+
+        self::assertSame('https://example.org/own', LinkCard::fromStoredRecord($both)?->url);
+    }
+
+    public function test_a_text_ending_in_a_stored_escape_does_not_hide_the_address(): void
+    {
+        $record = 't(embed,t(external,t(description,"Une fin\xa0\\",-,t,t(uri,"https://example.org/a",-,t,t)),-,t,t),-,t,t)';
+
+        self::assertSame('https://example.org/a', LinkCard::fromStoredRecord($record)?->url);
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['https://good.example\\@evil.example/'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['https://good.example@evil.example/'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(["https://good.example\t.evil.example/"])]
+    public function test_an_address_that_reads_two_ways_is_no_card(string $address): void
+    {
+        self::assertNull(LinkCard::fromStoredRecord(sprintf('t(embed,t(external,t(uri,"%s",-,t,t),-,t,t),-,t,t)', $address)));
+    }
+
     public function test_it_reads_nothing_from_an_empty_record(): void
     {
         self::assertNull(LinkCard::fromStoredRecord(''));

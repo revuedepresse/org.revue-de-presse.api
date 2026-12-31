@@ -15,6 +15,6 @@ interface Interactions
     /** @return list<?\DateTimeImmutable> one entry per repost, null when its time is unknown */
     public function repostTimes(string $uri): array;
 
-    /** @return list<\DateTimeImmutable> */
+    /** @return list<?\DateTimeImmutable> one entry per like, null when its time is unknown */
     public function likeTimes(string $uri): array;
 }

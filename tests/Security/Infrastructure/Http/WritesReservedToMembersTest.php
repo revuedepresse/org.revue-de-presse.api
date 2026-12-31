@@ -57,6 +57,7 @@ final class WritesReservedToMembersTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame(['official_account'], $this->recordedUsernames());
+        self::assertSame(1, (int) $this->accounts->fetchOne('SELECT recorded_by FROM social_account'));
     }
 
     public function test_a_device_token_cannot_replace_a_recorded_account(): void
@@ -107,7 +108,7 @@ final class WritesReservedToMembersTest extends WebTestCase
             content: json_encode([
                 'judgedBy' => 'a run',
                 'verdicts' => [[
-                    'publisherHandle' => 'publisher.example',
+                    'publisherHandle' => 'one.example',
                     'username'        => $username,
                     'official'        => true,
                     'evidenceUrl'     => 'https://publisher.example/contact',

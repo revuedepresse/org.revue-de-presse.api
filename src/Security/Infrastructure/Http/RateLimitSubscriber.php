@@ -41,7 +41,7 @@ final class RateLimitSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $key = $this->ipKey($request);
+        $key = ClientAddressKey::of($request);
 
         try {
             $limit = $factory->create($key)->consume(1);
@@ -61,14 +61,15 @@ final class RateLimitSubscriber implements EventSubscriberInterface
 
     private function selectFactory(Request $request): ?RateLimiterFactory
     {
-        $path = $request->getPathInfo();
+        // The router matches the decoded path, so the budget is chosen on it too.
+        $path = rawurldecode($request->getPathInfo());
         if ($path === '/api/healthcheck') {
             return null;
         }
-        if ($path === '/api/token') {
+        if (self::names($path, '/api/token')) {
             return $this->tokenMintLimiterFactory;
         }
-        if ($path === '/api/device-tokens') {
+        if (self::names($path, '/api/device-tokens')) {
             return $this->deviceTokenMintLimiterFactory;
         }
         if (str_starts_with($path, '/api/docs')) {
@@ -81,18 +82,10 @@ final class RateLimitSubscriber implements EventSubscriberInterface
         return null;
     }
 
-    private function ipKey(Request $request): string
+    /** Whether the path is this resource, with or without a format extension. */
+    private static function names(string $path, string $resource): bool
     {
-        $ip = (string) $request->getClientIp();
-        if ($ip === '') {
-            return 'ip:unknown';
-        }
-        if (str_contains($ip, ':')) {
-            $parts = explode(':', $ip);
-            return 'ip6:' . implode(':', array_slice($parts, 0, 4));
-        }
-
-        return 'ip4:' . $ip;
+        return $path === $resource || str_starts_with($path, $resource . '.');
     }
 
     private function rejectionResponse(Request $request, RateLimit $limit): JsonResponse

@@ -25,8 +25,6 @@ php_admin_value[error_reporting]        = 'E_ALL & ~E_DEPRECATED & ~E_USER_DEPRE
 php_admin_value[memory_limit]           = 64M
 php_admin_value[error_log]              = /var/www/__SERVICE__/var/log/php.revue-de-presse.org.log
 
-ping.path                               = /ping
-
 ; `dynamic` scales the pool between its floor and max_children, but
 ; start_servers decides where it begins and min_spare_servers the floor it
 ; never falls below. With all three at max_children the pool forks every
@@ -45,6 +43,5 @@ pm.min_spare_servers                    = 4
 pm.max_spare_servers                    = 24
 pm.max_requests                         = 300
 pm.start_servers                        = 8
-pm.status_path                          = /status
 
 prefix                                  = /var/www/__SERVICE__/public

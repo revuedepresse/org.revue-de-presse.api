@@ -61,11 +61,12 @@ final class EndOfDayRebuilder
                         $this->interactions->repostTimes($uri),
                         $this->interactions->likeTimes($uri),
                     ];
+                    $publishedAt = $byUri[$uri]->publishedAt ?? $day->startsAt();
                     $post = new RankedPost(
                         (string) $handle,
                         $uri,
-                        self::countBefore($timelines[$uri][0], $cutOff),
-                        self::countBefore($timelines[$uri][1], $cutOff),
+                        self::countBetween($timelines[$uri][0], $publishedAt, $cutOff),
+                        self::countBetween($timelines[$uri][1], $publishedAt, $cutOff),
                     );
                     $measured[$uri][$label] = new RebuiltMeasurement($byUri[$uri], $label, $cutOff, $post->reposts, $post->likes);
                     if (!isset($best[$handle]) || self::ranksAbove($post, $best[$handle])) {
@@ -80,6 +81,7 @@ final class EndOfDayRebuilder
 
         $measurements = [];
         foreach ($measured as $uri => $byCutOff) {
+            $publishedAt = $byUri[$uri]->publishedAt ?? $day->startsAt();
             // Every visited post is stored at both cut-offs.
             foreach ($day->cutOffs() as $label => $cutOff) {
                 $timelines[$uri] ??= [$this->interactions->repostTimes($uri), $this->interactions->likeTimes($uri)];
@@ -87,8 +89,8 @@ final class EndOfDayRebuilder
                     $byUri[$uri],
                     $label,
                     $cutOff,
-                    self::countBefore($timelines[$uri][0], $cutOff),
-                    self::countBefore($timelines[$uri][1], $cutOff),
+                    self::countBetween($timelines[$uri][0], $publishedAt, $cutOff),
+                    self::countBetween($timelines[$uri][1], $publishedAt, $cutOff),
                 );
             }
         }
@@ -105,10 +107,15 @@ final class EndOfDayRebuilder
         return $reposts[self::TOP - 1];
     }
 
-    /** @param list<?\DateTimeImmutable> $times */
-    private static function countBefore(array $times, \DateTimeImmutable $cutOff): int
+    /**
+     * These times are written by whoever liked or reposted, so one from before
+     * the post existed counts for nothing.
+     *
+     * @param list<?\DateTimeImmutable> $times
+     */
+    private static function countBetween(array $times, \DateTimeImmutable $publishedAt, \DateTimeImmutable $cutOff): int
     {
-        return count(array_filter($times, static fn(?\DateTimeImmutable $t): bool => $t !== null && $t < $cutOff));
+        return count(array_filter($times, static fn(?\DateTimeImmutable $t): bool => $t !== null && $t >= $publishedAt && $t < $cutOff));
     }
 
     private static function ranksAbove(RankedPost $a, RankedPost $b): bool

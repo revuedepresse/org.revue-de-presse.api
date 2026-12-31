@@ -6,6 +6,8 @@ services:
             dockerfile: './app/Dockerfile'
         env_file:
             - '../../.env.local'
+        environment:
+            HIGHLIGHTS_REDIS_HOST: '${COMPOSE_PROJECT_NAME}-highlights-cache-1'
         restart: always
         volumes:
             - './service/templates/extensions.ini.dist:/usr/local/etc/php/conf.d/extensions.ini'
@@ -14,7 +16,8 @@ services:
 
     cache:
         image: redis:7-bookworm
-        command: redis-server --appendonly yes
+        # Tokens and rate-limit counters: refuse new writes when full, never evict.
+        command: redis-server --appendonly yes --maxmemory 160mb --maxmemory-policy noeviction
         restart: always
         # Cap container memory, so a runaway process cannot exhaust the
         # host and take the other services down with it. Sized from
@@ -22,6 +25,13 @@ services:
         mem_limit: 256m
         volumes:
             - '../volumes/cache:/data'
+
+    # Readings the service can rebuild: evicted when full, lost on restart.
+    highlights-cache:
+        image: redis:7-bookworm
+        command: redis-server --save '' --appendonly no --maxmemory 96mb --maxmemory-policy allkeys-lru
+        restart: always
+        mem_limit: 160m
 
     service:
         build:
@@ -32,8 +42,11 @@ services:
                 DHI_REGISTRY: '${DHI_REGISTRY:-ghcr.io/revuedepresse}'
         depends_on:
             - cache
+            - highlights-cache
         env_file:
             - '../../.env.local'
+        environment:
+            HIGHLIGHTS_REDIS_HOST: '${COMPOSE_PROJECT_NAME}-highlights-cache-1'
         restart: always
         # Cap container memory, so a runaway process cannot exhaust the
         # host and take the other services down with it. Sized from

@@ -30,7 +30,7 @@ final class DoctrineSubscriberRepositoryTest extends KernelTestCase
         $tool = new SchemaTool($this->em);
         $tool->dropDatabase();
         $tool->createSchema([$this->em->getClassMetadata(Subscriber::class)]);
-        $this->repo = new DoctrineSubscriberRepository($this->em);
+        $this->repo = new DoctrineSubscriberRepository($this->em, self::getContainer()->get('doctrine'));
     }
 
     public function test_save_and_find_by_email_hash(): void
@@ -51,6 +51,41 @@ final class DoctrineSubscriberRepositoryTest extends KernelTestCase
         $found = $this->repo->findByEmailHash($email->hash());
         self::assertNotNull($found);
         self::assertSame($email->hash(), $found->emailHash());
+    }
+
+    public function test_losing_a_race_to_enrol_leaves_the_repository_usable(): void
+    {
+        $this->seedSubscriber('alice@example.com', confirm: false);
+
+        try {
+            $this->seedSubscriber('alice@example.com', confirm: false);
+            self::fail('the second row was stored');
+        } catch (\App\Newsletter\Domain\Repository\SubscriberAlreadyEnrolled) {
+        }
+
+        self::assertNotNull($this->repo->findByEmailHash(EmailAddress::fromString('alice@example.com')->hash()));
+        $this->seedSubscriber('bob@example.com', confirm: false);
+        self::assertNotNull($this->repo->findByEmailHash(EmailAddress::fromString('bob@example.com')->hash()));
+    }
+
+    public function test_a_subscriber_leaving_during_a_send_hides_nobody(): void
+    {
+        foreach (range(1, 6) as $i) {
+            $this->seedSubscriber("reader$i@example.com", confirm: true);
+        }
+
+        $seen = [];
+        foreach ($this->repo->iterateActive(2) as $subscriber) {
+            $seen[] = $subscriber->email()->unmask();
+            if (count($seen) === 2) {
+                $this->em->getConnection()->executeStatement(
+                    "UPDATE newsletter_subscribers SET status = 'unsubscribed' WHERE email_hash = ?",
+                    [EmailAddress::fromString($seen[0])->hash()],
+                );
+            }
+        }
+
+        self::assertCount(6, array_unique($seen));
     }
 
     public function test_iterate_active_yields_only_active_rows(): void

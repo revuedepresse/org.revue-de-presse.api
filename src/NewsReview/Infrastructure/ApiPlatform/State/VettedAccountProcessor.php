@@ -5,9 +5,11 @@ namespace App\NewsReview\Infrastructure\ApiPlatform\State;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use App\Membership\Domain\Entity\Member;
 use App\NewsReview\Domain\Publisher\AccountVerdict;
 use App\NewsReview\Infrastructure\ApiPlatform\Resource\AccountVerdictBatch;
 use App\NewsReview\Infrastructure\Database\DbalVettedAccountStore;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
@@ -17,8 +19,10 @@ final readonly class VettedAccountProcessor implements ProcessorInterface
 {
     use RefusesUnknownPlatform;
 
-    public function __construct(private DbalVettedAccountStore $store)
-    {
+    public function __construct(
+        private DbalVettedAccountStore $store,
+        private Security $security,
+    ) {
     }
 
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): array
@@ -46,7 +50,19 @@ final readonly class VettedAccountProcessor implements ProcessorInterface
             }
         }
 
-        return ['recorded' => $this->store->record($data->platform, $verdicts)];
+        $caller = $this->security->getUser();
+
+        try {
+            $recorded = $this->store->record(
+                $data->platform,
+                $verdicts,
+                $caller instanceof Member ? $caller->getId() : null,
+            );
+        } catch (\InvalidArgumentException $invalid) {
+            throw new BadRequestHttpException($invalid->getMessage(), $invalid);
+        }
+
+        return ['recorded' => $recorded];
     }
 
     private static function nullableString(mixed $value): ?string

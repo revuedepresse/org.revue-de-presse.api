@@ -340,6 +340,14 @@ function install_app_requirements() {
 
     fi
 
+    # php-fpm runs as the service's uid, not as the code's owner.
+    local service_uid
+    service_uid="${SERVICE_UID:-10001}"
+
+    # Secrets first: nothing after this may leave them readable by everyone.
+    \chown "${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID}" "${project_dir}/.env.local"
+    \chmod 0640 "${project_dir}/.env.local"
+
     # [Command line github-oauth](https://getcomposer.org/doc/articles/authentication-for-private-packages.md#command-line-github-oauth)
     composer config -g github-oauth.github.com "${GITHUB_API_TOKEN}"
 
@@ -372,10 +380,6 @@ function install_app_requirements() {
         return 1
     fi
 
-    # php-fpm runs as the service's uid, not as the code's owner.
-    local service_uid
-    service_uid="${SERVICE_UID:-10001}"
-
     \cat '/templates/www.conf.dist' | \
     \sed -E 's/__SERVICE__/'"${PROJECT}"'/g' | \
     \sed -E 's/__SERVICE_UID__/'"${service_uid}"'/g' | \
@@ -394,58 +398,6 @@ function install_app_requirements() {
         rm --recursive --force --verbose "${project_dir}/.git"
 
     fi
-
-    find "${project_dir}"  \
-    -maxdepth 1 \
-    -executable \
-    -readable \
-    -type d \
-    -not -path "${project_dir}"'/provisioning/volumes' \
-    -not -path "${project_dir}"'/public/emoji-data' \
-    -exec sh -c "$(cat <<"EOF"
-        \chown --recursive $2:$3  "$1" && \
-        \chmod --recursive og-rwx "$1" && \
-        \chmod --recursive  g+rx  "$1"
-EOF
-    )" shell {} "${PROJECT_OWNER_UID}" "${PROJECT_OWNER_GID}" \; && \
-        printf '%s.%s' 'Successfully changed directories permissions' $'\n'
-
-    find "${project_dir}" \
-    -maxdepth 2 \
-    -type d \
-    -executable \
-    -readable \
-    -regex '.+/var.+' \
-    -regex '.+/src/Media/Resources/.+.b64' \
-    -not -path "${project_dir}"'/var/log' \
-    -exec sh -c '\chmod --recursive ug+w "$1"' shell {} \; && \
-        printf '%s.%s' 'Successfully made var directories writable' $'\n'
-
-    find "${project_dir}" \
-    -type f \
-    -readable \
-    -not -path "${project_dir}"'/var' \
-    -not -path "${project_dir}"'/provisioning/volumes' \
-    -not -path "${project_dir}"'/public/emoji-data' \
-    -exec sh -c "$(cat <<"SCRIPT"
-        \chown $2:$3  "$1" && \
-        \chmod og-rwx "$1" && \
-        \chmod  g+r   "$1"
-SCRIPT
-    )" shell {} "${PROJECT_OWNER_UID}" "${PROJECT_OWNER_GID}" \; && \
-        printf '%s.%s' 'Successfully changed files permissions' $'\n'
-
-    find "${project_dir}"  \
-    -type f \
-    -not -path "${project_dir}"'/bin' \
-    -not -path "${project_dir}"'/provisioning/volumes' \
-    -not -path "${project_dir}"'/public/emoji-data' \
-    -exec sh -c "$(cat <<"SCRIPT"
-        \chown --recursive $2:$3 "$1" && \
-        \chmod --recursive ug+x  "$1"
-SCRIPT
-    )" shell {} "${PROJECT_OWNER_UID}" "${PROJECT_OWNER_GID}" \; && \
-        printf '%s.%s' 'Successfully changed binaries permissions' $'\n'
 }
 
 set -Eeuo pipefail

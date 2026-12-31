@@ -15,6 +15,7 @@ use App\Newsletter\Domain\Service\PublishedEditions;
 use App\Newsletter\Domain\ValueObject\Edition;
 use App\Newsletter\Domain\ValueObject\InvalidEdition;
 use App\Newsletter\Infrastructure\Config\NewsletterConfig;
+use App\Newsletter\Infrastructure\Logging\AddressMasker;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -151,7 +152,7 @@ final class SendDailyReportCommand extends Command
                     $sent++;
                 } catch (Throwable $e) {
                     $failed++;
-                    $this->logger->error('newsletter send failed', ['subscriber_id' => (string) $sub->id(), 'edition' => $edition->value, 'error' => $e->getMessage()]);
+                    $this->logger->error('newsletter send failed', ['subscriber_id' => (string) $sub->id(), 'edition' => $edition->value, 'error' => AddressMasker::mask($e->getMessage())]);
                 }
             }
 
@@ -181,7 +182,7 @@ final class SendDailyReportCommand extends Command
         try {
             $this->mailer->send($this->renderer->render($this->previewSubscriber($to, $edition), $views, $date));
         } catch (Throwable $e) {
-            $this->logger->error('newsletter preview failed', ['to' => $to, 'error' => $e->getMessage()]);
+            $this->logger->error('newsletter preview failed', ['to' => AddressMasker::mask($to), 'error' => AddressMasker::mask($e->getMessage())]);
             $io->error(sprintf('%s: the preview could not be sent: %s', $label, $e->getMessage()));
 
             return 3;

@@ -62,6 +62,23 @@ final class EmailAddress
         return hash('sha256', $this->normalised);
     }
 
+    /**
+     * The mailbox this address delivers to, for counting mails: without its
+     * +tag, and without the dots Gmail ignores. Never an identity.
+     */
+    public function mailboxHash(): string
+    {
+        [$local, $domain] = explode('@', $this->normalised, 2);
+        $mailbox = explode('+', $local, 2)[0];
+
+        if ($domain === 'gmail.com' || $domain === 'googlemail.com') {
+            $mailbox = str_replace('.', '', $mailbox);
+            $domain = 'gmail.com';
+        }
+
+        return hash('sha256', $mailbox . '@' . $domain);
+    }
+
     public function __toString(): string
     {
         [$local, $domain] = explode('@', $this->normalised, 2);

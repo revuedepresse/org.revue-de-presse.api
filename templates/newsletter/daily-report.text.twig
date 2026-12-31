@@ -4,8 +4,8 @@
 
 {% for h in highlights %}
 {{ h.rank }}. {{ h.screen_name }}
-{% if h.text %}    {{ h.text }}
-{% endif %}{% if h.link_url %}    {{ h.link_title ? h.link_title ~ ' — ' : '' }}{{ h.link_url }}
+{% if h.text %}    {{ h.text|replace({"\r": '', "\n": "\n    "}) }}
+{% endif %}{% if h.link_url %}    {{ h.link_title and h.link_host ? h.link_title|replace({"\r": ' ', "\n": ' '}) ~ ' — ' : '' }}{{ h.link_url }}
 {% endif %}    {{ h.date }} · {{ h.reposts }} reposts · {{ h.likes }} likes
 {% if h.url %}    {{ h.url }}
 {% endif %}

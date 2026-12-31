@@ -38,6 +38,20 @@ class HighlightCacheKeyTest extends TestCase
         self::assertNotSame(HighlightCacheKey::from($a), HighlightCacheKey::from($b));
     }
 
+    public function test_no_value_can_spell_out_another_field(): void
+    {
+        $day = ['startDate' => new \DateTime('2026-05-01'), 'endDate' => new \DateTime('2026-05-01')];
+
+        self::assertNotSame(
+            HighlightCacheKey::from($day + ['list' => PublisherList::CoopMedias]),
+            HighlightCacheKey::from($day + ['selectedAggregates' => [';list=coop-medias']]),
+        );
+        self::assertNotSame(
+            HighlightCacheKey::from($day + ['selectedAggregates' => ['a,b']]),
+            HighlightCacheKey::from($day + ['selectedAggregates' => ['a', 'b']]),
+        );
+    }
+
     public function test_truncates_dates_to_hour_precision(): void
     {
         $a = [
@@ -52,7 +66,7 @@ class HighlightCacheKeyTest extends TestCase
         self::assertSame(HighlightCacheKey::from($a), HighlightCacheKey::from($b));
     }
 
-    public function test_each_list_has_its_own_key_and_french_media_keeps_its_existing_one(): void
+    public function test_each_list_has_its_own_key(): void
     {
         $base = [
             'startDate' => new \DateTime('2026-05-01'),
@@ -69,7 +83,7 @@ class HighlightCacheKeyTest extends TestCase
         );
     }
 
-    public function test_end_of_day_has_its_own_key_and_first_sighting_keeps_the_existing_one(): void
+    public function test_end_of_day_has_its_own_key(): void
     {
         $base = [
             'startDate' => new \DateTime('2026-05-01'),

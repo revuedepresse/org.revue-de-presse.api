@@ -30,6 +30,9 @@ final class HighlightCollectionProvider implements ProviderInterface
 {
     private const SETTLED_TTL = 3600;
     private const LIVE_TTL = 60;
+    private const MAX_ITEMS_PER_PAGE = 100;
+    private const MAX_TERM_LENGTH = 200;
+    private const MAX_AGGREGATES = 50;
 
     public function __construct(
         private readonly SnapshotReader $reader,
@@ -53,8 +56,8 @@ final class HighlightCollectionProvider implements ProviderInterface
 
         $bypass = $request !== null && $request->headers->has('x-benchmark') && $this->apiEnv !== 'prod';
 
-        if ($bypass || $this->redis === null) {
-            $this->setCacheLabel($bypass ? 'bypass' : 'unknown');
+        if ($bypass || $this->redis === null || !$this->isCacheable($params)) {
+            $this->setCacheLabel($this->redis === null && !$bypass ? 'unknown' : 'bypass');
 
             return $this->loadFresh($params);
         }
@@ -85,6 +88,19 @@ final class HighlightCollectionProvider implements ProviderInterface
 
             return $this->loadFresh($params);
         }
+    }
+
+    /**
+     * Only the readings of one whole day are kept: free text and ranges have
+     * no bound, so a reading kept for each would let anyone fill the cache.
+     */
+    private function isCacheable(array $params): bool
+    {
+        return $params['term'] === ''
+            && $params['selectedAggregates'] === []
+            && $params['startDate'] instanceof \DateTimeInterface
+            && $params['endDate'] instanceof \DateTimeInterface
+            && $params['startDate']->format('Y-m-d') === $params['endDate']->format('Y-m-d');
     }
 
     /**
@@ -179,7 +195,30 @@ final class HighlightCollectionProvider implements ProviderInterface
 
     private function parseQuery(array $query): array
     {
-        $parsed = $query;
+        $parsed = ['startDate' => null, 'endDate' => null];
+        foreach (['includeRetweets', 'excludeMedia', 'distinctSources'] as $flag) {
+            $parsed[$flag] = !empty($query[$flag]);
+        }
+
+        $itemsPerPage = $query['itemsPerPage'] ?? null;
+        $parsed['itemsPerPage'] = is_numeric($itemsPerPage)
+            ? max(1, min(self::MAX_ITEMS_PER_PAGE, (int) $itemsPerPage))
+            : 25;
+
+        $term = $query['term'] ?? '';
+        if (!is_string($term) || mb_strlen($term) > self::MAX_TERM_LENGTH) {
+            throw new BadRequestHttpException(sprintf('term is text of at most %d characters', self::MAX_TERM_LENGTH));
+        }
+        $parsed['term'] = $term;
+
+        $selected = $query['selectedAggregates'] ?? [];
+        $parsed['selectedAggregates'] = is_array($selected)
+            ? array_values(array_unique(array_filter($selected, static fn(mixed $name): bool => is_string($name) && $name !== '')))
+            : [];
+        if (count($parsed['selectedAggregates']) > self::MAX_AGGREGATES) {
+            throw new BadRequestHttpException(sprintf('at most %d selectedAggregates are accepted', self::MAX_AGGREGATES));
+        }
+
         foreach (['startDate', 'endDate'] as $field) {
             if (isset($query[$field]) && is_string($query[$field])) {
                 try {

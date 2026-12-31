@@ -7,6 +7,9 @@ services:
     app.cache.redis:
         class: 'App\Tests\Infrastructure\Cache\InMemoryRedisCache'
 
+    app.cache.highlights:
+        class: 'App\Tests\Infrastructure\Cache\InMemoryRedisCache'
+
     # MockHttpClient stand-in for tests. The default response factory yields
     # 200 + an empty JSON body so any unexpected call surfaces as a TikTok
     # invalid-response-shape failure rather than silently passing.

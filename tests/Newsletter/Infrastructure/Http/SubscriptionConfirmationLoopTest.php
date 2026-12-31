@@ -11,8 +11,8 @@ use App\Newsletter\Domain\ValueObject\Edition;
 use App\Newsletter\Domain\ValueObject\EmailAddress;
 use App\Newsletter\Domain\ValueObject\SubscriberStatus;
 use App\Newsletter\Infrastructure\Doctrine\BootEncryptedStringType;
+use App\Tests\Newsletter\Infrastructure\NewsletterSchema;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -41,7 +41,11 @@ final class SubscriptionConfirmationLoopTest extends WebTestCase
         self::assertStringContainsString('0 sent, 0 failed, 0 skipped (already sent), 0 considered', $this->sendDaily($client));
 
         // 3. Alice clicks the link in her email; Bob never does.
+        // Opening the link, as a mail filter does, confirms nothing.
         $client->request('GET', parse_url($aliceConfirmUrl, PHP_URL_PATH));
+        self::assertResponseIsSuccessful();
+        self::assertSame(SubscriberStatus::Pending, $this->find('alice@revue-de-presse.org')->status());
+        $client->submitForm('Confirmer mon abonnement');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'adresse e-mail est confirmée');
         self::assertSame(SubscriberStatus::Active, $this->find('alice@revue-de-presse.org')->status());
@@ -67,7 +71,7 @@ final class SubscriptionConfirmationLoopTest extends WebTestCase
         $this->signUpAndReadConfirmationLink($client, 'alice@revue-de-presse.org');
         $coopConfirmUrl = $this->signUpAndReadConfirmationLink($client, 'alice@revue-de-presse.org', Edition::CoopMedias);
 
-        $client->request('GET', parse_url($coopConfirmUrl, PHP_URL_PATH));
+        $client->request('POST', parse_url($coopConfirmUrl, PHP_URL_PATH));
         self::assertResponseIsSuccessful();
         self::assertSame(SubscriberStatus::Pending, $this->find('alice@revue-de-presse.org')->status());
         self::assertSame(SubscriberStatus::Active, $this->find('alice@revue-de-presse.org', Edition::CoopMedias)->status());
@@ -92,6 +96,7 @@ final class SubscriptionConfirmationLoopTest extends WebTestCase
 
         self::assertSame(1, preg_match('#https?://\S+/newsletter/confirm/[A-Za-z0-9_-]{43}\?and=[A-Za-z0-9_-]{43}#', (string) $email->getTextBody(), $m));
         $client->request('GET', (string) parse_url($m[0], PHP_URL_PATH) . '?' . parse_url($m[0], PHP_URL_QUERY));
+        $client->submitForm('Confirmer mon abonnement');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'adresse e-mail est confirmée');
 
@@ -112,7 +117,7 @@ final class SubscriptionConfirmationLoopTest extends WebTestCase
 
         $path = (string) parse_url($url, PHP_URL_PATH);
         $tampered = substr($path, 0, -1) . (str_ends_with($path, 'A') ? 'B' : 'A');
-        $client->request('GET', $tampered);
+        $client->request('POST', $tampered);
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'plus valide');
@@ -154,9 +159,7 @@ final class SubscriptionConfirmationLoopTest extends WebTestCase
         $client->disableReboot();
         self::getContainer()->get(BootEncryptedStringType::class);
         $em = self::getContainer()->get(EntityManagerInterface::class);
-        $tool = new SchemaTool($em);
-        $tool->dropDatabase();
-        $tool->createSchema([$em->getClassMetadata(Subscriber::class)]);
+        NewsletterSchema::create($em);
 
         self::getContainer()->set(DailyHighlightsSource::class, new class implements DailyHighlightsSource {
             public function fetchTop10(\DateTimeImmutable $date, Edition $edition = Edition::FrenchMedia): array

@@ -16,7 +16,14 @@ use Symfony\Component\Routing\Attribute\Route;
 final class ConfirmController extends AbstractController
 {
     #[Route('/confirm/{token}', name: 'newsletter_confirm', methods: ['GET'])]
-    public function __invoke(string $token, Request $request, SubscriberConfirmer $confirmer): Response
+    public function form(Request $request): Response
+    {
+        return $this->renderResponse('newsletter/confirm-subscription.html.twig', PageLanguage::ofLink($request));
+    }
+
+    // GET changes nothing: mail filters open the links they scan.
+    #[Route('/confirm/{token}', name: 'newsletter_confirm_post', methods: ['POST'])]
+    public function confirm(string $token, Request $request, SubscriberConfirmer $confirmer): Response
     {
         // ?and= carries the other editions asked for in the same sign-up.
         $others = array_filter(explode(',', (string) $request->query->get('and', '')));

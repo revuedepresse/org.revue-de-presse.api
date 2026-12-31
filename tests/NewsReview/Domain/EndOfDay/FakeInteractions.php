@@ -11,7 +11,7 @@ final class FakeInteractions implements Interactions
     /** @var list<string> */
     public array $timelinesRead = [];
 
-    /** @param array<string, array{list<\DateTimeImmutable>, list<\DateTimeImmutable>}> $timelines reposts then likes, per post */
+    /** @param array<string, array{list<?\DateTimeImmutable>, list<?\DateTimeImmutable>}> $timelines reposts then likes, per post */
     public function __construct(private readonly array $timelines)
     {
     }

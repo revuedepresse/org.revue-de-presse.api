@@ -36,18 +36,20 @@ sign-up page at `NEWSLETTER_SIGNUP_URL` (default
 so no CORS and per-IP rate limiting sees the real visitor. `GET` redirects to
 that page. Rows created this way have `enrolled_by = public-form`.
 
-- Double opt-in is unchanged: the row stays `pending` until the confirm link
-  in the email is clicked.
-- The response never says whether an address was already subscribed.
+- Double opt-in is unchanged: the row stays `pending` until the button on the
+  page the emailed link opens is pressed. Opening the link changes nothing.
+- The response never says whether an address was already subscribed: enrolment
+  and mail happen after it is sent, and a failure is only logged.
 - `website` is a honeypot: filled in → nothing happens, same page rendered.
 - `edition` is `fr` (the default when absent), `coop-medias`, `fr-coop-medias`
   (one letter, both lists together) or `both` (two letters, `fr` and `coop-medias`);
   anything else answers 422. `both` enrols the address in each edition and
   sends a single confirmation mail whose one link
-  (`/newsletter/confirm/<token>?and=<token>`) confirms both. Each edition is
+  (`/newsletter/confirm/<token>?and=<token>`) leads to confirming both. Each edition is
   then sent, and unsubscribed from, on its own.
 - Limits: 5 POSTs / 10 min per IP (`newsletter_subscribe_post`) and 3
-  confirmation mails / day per address (`newsletter_subscribe_email`).
+  confirmation mails / day per mailbox and edition, counted in
+  `newsletter_confirmation_mail`; `+tag` variants share one mailbox.
 
 ## Local dev — end to end (enrol a recipient → send a real top-10 mail)
 
@@ -115,7 +117,8 @@ bin/console newsletter:enroll you@example.com
 # In a browser open http://localhost:8025 (Mailpit) — there's one new email.
 # Click the "Confirmer mon abonnement" link inside it; it points at
 # NEWSLETTER_BASE_URL/newsletter/confirm/<token>, which is your local app.
-# You should land on the "Votre abonnement est confirmé" page.
+# Press "Confirmer mon abonnement" there; you should then land on the
+# "adresse e-mail est confirmée" page.
 
 bin/console newsletter:list   # expect 1 row with status=active
 ```

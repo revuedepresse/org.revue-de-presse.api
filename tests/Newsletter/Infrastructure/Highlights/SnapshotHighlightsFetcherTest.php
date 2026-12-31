@@ -59,6 +59,20 @@ final class SnapshotHighlightsFetcherTest extends TestCase
         self::assertSame('une photographie', $views[0]->illustrations[0]['alt']);
     }
 
+    public function test_direction_overrides_are_removed_from_the_letter(): void
+    {
+        $reader = new class implements SnapshotReader {
+            public function read(string $date, PublisherList $list = PublisherList::FrenchMedia, ?Ranking $ranking = null): array {
+                return [['screen_name' => 'pub', 'text' => "a\u{202E}b\u{2066}c", 'reposts' => 1, 'likes' => 2]];
+            }
+        };
+
+        $views = (new SnapshotHighlightsFetcher($reader, new InMemoryLinkCards()))
+            ->fetchTop10(new \DateTimeImmutable('2026-05-23'));
+
+        self::assertSame('abc', $views[0]->text);
+    }
+
     public function test_a_post_without_pictures_carries_none(): void
     {
         $reader = new class implements SnapshotReader {

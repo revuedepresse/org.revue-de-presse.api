@@ -120,7 +120,10 @@ final class SubscriberTest extends TestCase
         );
         self::assertSame(SubscriberStatus::Pending, $s->status());
         self::assertTrue($s->confirmToken()->equals($newConfirm));
-        self::assertNull($s->confirmedAt());
+        // Whoever asked has proved nothing yet: the withdrawal stays on record.
+        self::assertNotNull($s->unsubscribedAt());
+
+        $s->confirm($newConfirm, new \DateTimeImmutable('2026-05-26'));
         self::assertNull($s->unsubscribedAt());
     }
 
