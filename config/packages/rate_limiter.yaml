@@ -1,9 +1,11 @@
 framework:
     rate_limiter:
         token_mint:
+            # Each running instance of the site mints its own, and many can
+            # share one address.
             policy: 'token_bucket'
-            limit: 3
-            rate: { interval: '6 seconds', amount: 1 }
+            limit: 60
+            rate: { interval: '1 second', amount: 1 }
             cache_pool: cache.rate_limiter
             lock_factory: lock.rate_limiter.factory
         device_token_mint:

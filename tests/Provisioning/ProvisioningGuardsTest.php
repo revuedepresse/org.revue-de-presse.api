@@ -6,6 +6,8 @@ namespace App\Tests\Provisioning;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 use Symfony\Component\Yaml\Yaml;
 
 final class ProvisioningGuardsTest extends TestCase
@@ -21,6 +23,16 @@ final class ProvisioningGuardsTest extends TestCase
         }
 
         self::assertSame('app.redis.connection', self::yaml('config/packages/lock.yaml')['framework']['lock']['rate_limiter']);
+    }
+
+    public function test_site_instances_sharing_an_address_can_all_start_at_once(): void
+    {
+        $settings = self::yaml('config/packages/rate_limiter.yaml')['framework']['rate_limiter']['token_mint'];
+        unset($settings['cache_pool'], $settings['lock_factory']);
+        $limiter = (new RateLimiterFactory(['id' => 'token_mint'] + $settings, new InMemoryStorage()))->create('ip4:203.0.113.5');
+
+        self::assertTrue($limiter->consume(50)->isAccepted());
+        self::assertFalse($limiter->consume(50)->isAccepted(), 'one address must still be held back');
     }
 
     public function test_tokens_are_never_evicted_and_readings_always_can_be(): void
