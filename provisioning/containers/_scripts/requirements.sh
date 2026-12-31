@@ -367,9 +367,9 @@ function install_app_requirements() {
     # finds it by group. fpm sets the group itself, but only to one it belongs
     # to, and it cannot set the owner at all unless it already is that owner —
     # so the directory carries the group instead, with setgid, and the socket
-    # inherits it whoever fpm runs as.
+    # inherits it whoever fpm runs as. It stays the code owner's to replace.
     \mkdir --parents "${project_dir}/var/run"
-    \chown "${service_uid}:${PROJECT_OWNER_GID}" "${project_dir}/var/run"
+    \chown "${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID}" "${project_dir}/var/run"
     \chmod 2770 "${project_dir}/var/run"
     printf '%s.%s' 'Successfully prepared the socket directory' $'\n'
 
@@ -386,6 +386,7 @@ function install_app_requirements() {
     \sed -E 's/__UID__/'"${PROJECT_OWNER_UID}"'/g' | \
     \sed -E 's/__GID__/'"${PROJECT_OWNER_GID}"'/g' \
     > "${project_dir}/provisioning/containers/service/templates/www.conf" && \
+    \chown "${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID}" "${project_dir}/provisioning/containers/service/templates/www.conf" && \
     printf '%s.%s' 'Successfully copied php-fpm template' $'\n'
 
     echo '--- BEGIN ---'
