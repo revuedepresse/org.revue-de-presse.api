@@ -30,7 +30,8 @@ final class DbalEndOfDayRepository
     public function candidates(ParisDay $day, PublisherList $list): array
     {
         $rows = $this->connection->fetchAllAssociative(<<<'SQL'
-SELECT DISTINCT p.document_id AS uri,
+SELECT p.document_id AS uri,
+       MIN(p.published_at) AS published_at,
        p.screen_name AS handle,
        (SELECT sp.status_id
           FROM status_popularity sp
@@ -46,6 +47,7 @@ SELECT DISTINCT p.document_id AS uri,
    AND p.published_at >= :starts_at
    AND p.published_at < :ends_at
    AND p.document_id LIKE 'at://%'
+ GROUP BY p.document_id, p.screen_name
  ORDER BY p.document_id
 SQL, [
             'lists' => $this->listUris->of($list),
@@ -60,6 +62,7 @@ SQL, [
                 (string) $row['uri'],
                 (string) $row['handle'],
                 $row['status_id'] === null ? null : (int) $row['status_id'],
+                new \DateTimeImmutable((string) $row['published_at'], new \DateTimeZone('UTC')),
             ),
             $rows,
         );

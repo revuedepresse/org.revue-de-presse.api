@@ -80,6 +80,36 @@ final class BlueskyInteractionsTest extends TestCase
         self::assertStringStartsWith('https://public.api.bsky.app/xrpc/app.bsky.feed.getLikes?', $this->requests[0][1]);
     }
 
+    public function test_a_like_is_timed_by_the_service_when_that_is_later_and_a_malformed_one_is_unknown(): void
+    {
+        $interactions = $this->client(static fn(): MockResponse => self::json(['likes' => [
+            ['createdAt' => '1999-01-01T00:00:00Z', 'indexedAt' => '2026-10-23T22:30:00Z'],
+            ['createdAt' => 'not a date'],
+        ]]));
+
+        self::assertSame(
+            ['2026-10-23 22:30', null],
+            array_map(static fn(?\DateTimeImmutable $t): ?string => $t?->format('Y-m-d H:i'), $interactions->likeTimes('at://x')),
+        );
+    }
+
+    public function test_a_cursor_that_does_not_move_ends_the_reading(): void
+    {
+        $interactions = $this->client(static fn(): MockResponse => self::json([
+            'likes' => [['createdAt' => '2026-10-23T10:00:00Z']],
+            'cursor' => 'same',
+        ]));
+
+        self::assertCount(2, $interactions->likeTimes('at://x'));
+    }
+
+    public function test_redirects_are_not_followed(): void
+    {
+        $this->client(static fn(): MockResponse => self::json(['likes' => []]))->likeTimes('at://x');
+
+        self::assertSame(0, $this->requests[0][2]['max_redirects']);
+    }
+
     public function test_identifies_itself_and_retries_transient_errors(): void
     {
         $calls = 0;
