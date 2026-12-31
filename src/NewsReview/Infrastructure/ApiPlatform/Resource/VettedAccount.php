@@ -31,7 +31,7 @@ use App\NewsReview\Infrastructure\ApiPlatform\State\VettedAccountProcessor;
         new Post(
             uriTemplate: '/vetted-accounts',
             status: 200,
-            security: 'is_granted("ROLE_USER")',
+            security: 'is_granted("ROLE_MEMBER")',
             input: AccountVerdictBatch::class,
             processor: VettedAccountProcessor::class,
         ),

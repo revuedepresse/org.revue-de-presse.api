@@ -5,6 +5,7 @@ namespace App\Tests\Security\Infrastructure\Symfony;
 
 use App\Tests\Security\Domain\InMemoryAccessTokenStore;
 
+use App\Security\Domain\TokenGrant;
 use App\Security\Infrastructure\Symfony\ApiAccessTokenHandler;
 use App\Membership\Domain\Entity\Member;
 use Doctrine\ORM\EntityRepository;
@@ -21,7 +22,7 @@ class ApiAccessTokenHandlerTest extends TestCase
         $member->setUsername('alice');
         $repo = $this->repoReturning($member);
 
-        $store->put('plaintext-abc', '42', 900);
+        $store->put('plaintext-abc', '42', 900, TokenGrant::ApiKey);
         $handler = new ApiAccessTokenHandler($store, $repo);
 
         $badge = $handler->getUserBadgeFrom('plaintext-abc');
@@ -30,6 +31,15 @@ class ApiAccessTokenHandlerTest extends TestCase
         self::assertSame('42', $badge->getUserIdentifier());
         $loader = $badge->getUserLoader();
         self::assertSame($member, $loader('42'));
+    }
+
+    public function test_a_device_token_never_carries_the_rights_of_the_member_it_names(): void
+    {
+        $store = new InMemoryAccessTokenStore();
+        $store->put('plaintext-abc', '42', 900, TokenGrant::Device);
+        $handler = new ApiAccessTokenHandler($store, $this->repoReturning(new Member()));
+
+        self::assertSame(['ROLE_USER'], $handler->getUserBadgeFrom('plaintext-abc')->getUser()->getRoles());
     }
 
     public function test_throws_for_unknown_token(): void
@@ -45,7 +55,7 @@ class ApiAccessTokenHandlerTest extends TestCase
     public function test_throws_for_expired_token(): void
     {
         $store = new InMemoryAccessTokenStore();
-        $store->put('expired-abc', '42', ttlSeconds: -1);
+        $store->put('expired-abc', '42', -1, TokenGrant::ApiKey);
         $repo = $this->repoReturning(new Member());
         $handler = new ApiAccessTokenHandler($store, $repo);
 

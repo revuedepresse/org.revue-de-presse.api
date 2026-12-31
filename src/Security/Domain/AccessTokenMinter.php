@@ -14,7 +14,7 @@ final class AccessTokenMinter
     public function mint(string $memberId): string
     {
         $token = bin2hex(random_bytes(32));
-        $this->store->put($token, $memberId, $this->ttlSeconds);
+        $this->store->put($token, $memberId, $this->ttlSeconds, TokenGrant::ApiKey);
 
         return $token;
     }

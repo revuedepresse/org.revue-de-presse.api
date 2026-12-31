@@ -5,7 +5,7 @@ namespace App\Security\Domain;
 
 interface AccessTokenStore
 {
-    public function put(string $tokenPlaintext, string $memberId, int $ttlSeconds): void;
+    public function put(string $tokenPlaintext, string $memberId, int $ttlSeconds, TokenGrant $grant): void;
 
     public function resolve(string $tokenPlaintext): ?AccessTokenRecord;
 

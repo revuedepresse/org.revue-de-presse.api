@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Security\Infrastructure\Redis;
 
+use App\Security\Domain\TokenGrant;
 use App\Security\Infrastructure\Redis\RedisAccessTokenStore;
 use PHPUnit\Framework\TestCase;
 
@@ -13,7 +14,7 @@ class RedisAccessTokenStoreTest extends TestCase
         $client = $this->makeStubClient();
         $store = new RedisAccessTokenStore($client);
 
-        $store->put('plaintext-token', '42', 900);
+        $store->put('plaintext-token', '42', 900, TokenGrant::ApiKey);
 
         $expectedKey = 'auth:bearer:' . hash('sha256', 'plaintext-token');
         self::assertArrayHasKey($expectedKey, $client->writes);
@@ -30,11 +31,34 @@ class RedisAccessTokenStoreTest extends TestCase
         $client = $this->makeStubClient();
         $store = new RedisAccessTokenStore($client);
 
-        $store->put('plaintext-token', '42', 900);
+        $store->put('plaintext-token', '42', 900, TokenGrant::ApiKey);
         $record = $store->resolve('plaintext-token');
 
         self::assertNotNull($record);
         self::assertSame('42', $record->memberId);
+    }
+
+    public function test_the_grant_survives_the_round_trip(): void
+    {
+        $store = new RedisAccessTokenStore($this->makeStubClient());
+
+        foreach (TokenGrant::cases() as $grant) {
+            $store->put('token-' . $grant->value, '42', 900, $grant);
+            self::assertSame($grant, $store->resolve('token-' . $grant->value)?->grant);
+        }
+    }
+
+    public function test_a_record_without_a_known_grant_resolves_as_a_device(): void
+    {
+        $client = $this->makeStubClient();
+        $store = new RedisAccessTokenStore($client);
+        $now = time();
+        $record = ['m' => '42', 'i' => $now, 'e' => $now + 900];
+
+        foreach ([$record, $record + ['g' => 'unheard-of']] as $written) {
+            $client->writes['auth:bearer:' . hash('sha256', 'token')] = [900, json_encode($written)];
+            self::assertSame(TokenGrant::Device, $store->resolve('token')?->grant);
+        }
     }
 
     public function test_resolve_returns_null_for_unknown_token(): void
@@ -62,7 +86,7 @@ class RedisAccessTokenStoreTest extends TestCase
         $client = $this->makeStubClient();
         $store = new RedisAccessTokenStore($client);
 
-        $store->put('plaintext-token', '42', 900);
+        $store->put('plaintext-token', '42', 900, TokenGrant::ApiKey);
         $store->revoke('plaintext-token');
 
         $key = 'auth:bearer:' . hash('sha256', 'plaintext-token');

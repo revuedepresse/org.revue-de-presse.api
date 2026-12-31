@@ -22,10 +22,10 @@ class MemberTest extends TestCase
         self::assertSame('alice', $member->getUserIdentifier());
     }
 
-    public function test_default_roles_contain_role_user(): void
+    public function test_a_member_reads_and_writes(): void
     {
         $member = new Member();
-        self::assertSame(['ROLE_USER'], $member->getRoles());
+        self::assertSame(['ROLE_USER', 'ROLE_MEMBER'], $member->getRoles());
     }
 
     public function test_api_key_round_trip(): void
