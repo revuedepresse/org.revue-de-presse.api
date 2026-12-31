@@ -80,6 +80,19 @@ final class ProvisioningGuardsTest extends TestCase
         self::assertLessThan((int) strpos($script, '${service_uid}'), $assigned);
     }
 
+    public function test_what_the_deployment_replaces_stays_the_code_owner_s(): void
+    {
+        $script = (string) file_get_contents(self::ROOT . '/provisioning/containers/_scripts/requirements.sh');
+
+        foreach (['var/run', 'provisioning/containers/service/templates/www.conf'] as $replaced) {
+            self::assertStringContainsString(
+                sprintf('chown "${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID}" "${project_dir}/%s"', $replaced),
+                $script,
+            );
+        }
+        self::assertStringNotContainsString('chown "${service_uid}', $script);
+    }
+
     #[DataProvider('directories')]
     public function test_cleaning_refuses_a_link_before_any_container_starts(string $kind, bool $cleaned): void
     {
