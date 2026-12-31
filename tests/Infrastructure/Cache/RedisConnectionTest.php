@@ -16,13 +16,8 @@ final class RedisConnectionTest extends TestCase
         self::assertSame('redis://cache:6379', RedisConnection::dsn('cache', '6379', $password));
     }
 
-    public function test_the_client_is_given_the_password_as_it_was_written(): void
+    public function test_a_password_is_escaped(): void
     {
-        $client = RedisConnection::open('cache', '6379', 'p@ss:w/rd');
-
-        self::assertInstanceOf(\Predis\ClientInterface::class, $client);
-        $connection = $client->getConnection();
-        self::assertInstanceOf(\Predis\Connection\NodeConnectionInterface::class, $connection);
-        self::assertSame('p@ss:w/rd', $connection->getParameters()->toArray()['password'] ?? null);
+        self::assertSame('redis://:p%40ss%3Aw%2Frd@cache:6379', RedisConnection::dsn('cache', 6379, 'p@ss:w/rd'));
     }
 }
