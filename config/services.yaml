@@ -170,7 +170,7 @@ services:
 
     App\Newsletter\Infrastructure\Logging\TokenRedactingProcessor:
         tags:
-            - { name: monolog.processor, channel: newsletter }
+            - { name: monolog.processor }
 
     App\Newsletter\Infrastructure\Http\Dev\NewsletterPreviewController:
         tags: ['controller.service_arguments']
