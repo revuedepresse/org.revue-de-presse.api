@@ -5,6 +5,7 @@ namespace App\Tests\NewsReview\Infrastructure\Database;
 
 use App\NewsReview\Infrastructure\Database\Migrations\Version20261228140000;
 use App\NewsReview\Infrastructure\Database\Migrations\Version20261229120000;
+use App\NewsReview\Infrastructure\Database\Migrations\Version20261231150100;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
@@ -38,6 +39,10 @@ trait SocialAccountSqlite
         $rekeying = $this->migrationSql(Version20261229120000::class);
         $connection->executeStatement($rekeying[0]);
         $connection->executeStatement($rekeying[1]);
+        $connection->executeStatement($this->migrationSql(Version20261231150100::class)[0]);
+
+        $connection->executeStatement('CREATE TABLE weaving_user (usr_twitter_username TEXT)');
+        $connection->executeStatement("INSERT INTO weaving_user VALUES ('one.example'), ('two.example')");
 
         preg_match('/PRIMARY KEY \(([^)]+)\)/', implode("\n", $rekeying), $key);
         $connection->executeStatement(sprintf('CREATE UNIQUE INDEX public.social_account_pkey ON social_account (%s)', $key[1]));

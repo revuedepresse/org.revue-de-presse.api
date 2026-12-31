@@ -5,6 +5,7 @@ namespace App\NewsReview\Infrastructure\Database;
 
 use App\NewsReview\Domain\Publisher\AccountVerdict;
 use App\NewsReview\Domain\Publisher\VettedAccountDto;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 
@@ -59,21 +60,26 @@ SQL, ['platform' => $platform]);
 
     /**
      * @param list<AccountVerdict> $verdicts
+     * @param int|null $recordedBy the member whose key the request carried
+     *
+     * @throws \InvalidArgumentException when a verdict is about a publisher nobody follows here
      */
-    public function record(string $platform, array $verdicts): int
+    public function record(string $platform, array $verdicts, ?int $recordedBy = null): int
     {
         if ($verdicts === []) {
             return 0;
         }
 
-        $this->connection->transactional(function (Connection $connection) use ($platform, $verdicts): void {
+        $this->refuseUnknownPublishers($verdicts);
+
+        $this->connection->transactional(function (Connection $connection) use ($platform, $verdicts, $recordedBy): void {
             foreach ($verdicts as $verdict) {
                 $connection->executeStatement(<<<SQL
 INSERT INTO social_account
     (platform, publisher_handle, username, official, evidence_url, reason, judged_by, judged_at,
-     last_posted_on, evidence, gathered_at)
+     last_posted_on, evidence, gathered_at, recorded_by)
 VALUES (:platform, :handle, :username, :official, :evidenceUrl, :reason, :judgedBy, NOW(),
-        :lastPostedOn, CAST(:evidence AS JSONB), NOW())
+        :lastPostedOn, CAST(:evidence AS JSONB), NOW(), :recordedBy)
 ON CONFLICT (platform, publisher_handle) DO UPDATE SET
     username       = EXCLUDED.username,
     official       = EXCLUDED.official,
@@ -83,7 +89,8 @@ ON CONFLICT (platform, publisher_handle) DO UPDATE SET
     judged_at      = EXCLUDED.judged_at,
     last_posted_on = EXCLUDED.last_posted_on,
     evidence       = EXCLUDED.evidence,
-    gathered_at    = EXCLUDED.gathered_at
+    gathered_at    = EXCLUDED.gathered_at,
+    recorded_by    = EXCLUDED.recorded_by
 SQL, [
                     'platform'     => $platform,
                     'handle'       => $verdict->publisherHandle,
@@ -93,6 +100,7 @@ SQL, [
                     'reason'       => $verdict->reason,
                     'judgedBy'     => $verdict->judgedBy,
                     'lastPostedOn' => $verdict->lastPostedOn,
+                    'recordedBy'   => $recordedBy,
                     'evidence'     => $verdict->evidence === null
                         ? null
                         : json_encode($verdict->evidence, JSON_THROW_ON_ERROR),
@@ -103,5 +111,24 @@ SQL, [
         });
 
         return count($verdicts);
+    }
+
+    /** @param list<AccountVerdict> $verdicts */
+    private function refuseUnknownPublishers(array $verdicts): void
+    {
+        $handles = array_values(array_unique(array_map(
+            static fn (AccountVerdict $verdict): string => $verdict->publisherHandle,
+            $verdicts,
+        )));
+        $known = $this->connection->fetchFirstColumn(
+            'SELECT usr_twitter_username FROM weaving_user WHERE usr_twitter_username IN (:handles)',
+            ['handles' => $handles],
+            ['handles' => ArrayParameterType::STRING],
+        );
+        $unknown = array_diff($handles, $known);
+
+        if ($unknown !== []) {
+            throw new \InvalidArgumentException(sprintf('unknown publisher: %s', implode(', ', array_slice($unknown, 0, 5))));
+        }
     }
 }

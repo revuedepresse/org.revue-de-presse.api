@@ -80,6 +80,25 @@ final class DbalSocialAccountStoreTest extends TestCase
         );
     }
 
+    public function test_a_verdict_keeps_the_member_who_recorded_it(): void
+    {
+        $this->store->record('tiktok', [self::verdict('one.example', 'one')], 42);
+
+        self::assertSame(42, (int) $this->connection->fetchOne('SELECT recorded_by FROM social_account'));
+    }
+
+    public function test_a_publisher_nobody_follows_is_refused_and_nothing_is_stored(): void
+    {
+        try {
+            $this->store->record('tiktok', [self::verdict('one.example', 'one'), self::verdict('stranger.example', 'x')]);
+            self::fail('an unknown publisher was stored');
+        } catch (\InvalidArgumentException $refused) {
+            self::assertStringContainsString('stranger.example', $refused->getMessage());
+        }
+
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM social_account'));
+    }
+
     private static function verdict(string $handle, string $username): AccountVerdict
     {
         return new AccountVerdict(

@@ -61,7 +61,7 @@ final class VettedAccountWiringTest extends KernelTestCase
     public function test_the_collection_defaults_to_tiktok_when_no_platform_is_asked_for(): void
     {
         $store = new DbalVettedAccountStore($this->socialAccountDatabase());
-        $processor = new VettedAccountProcessor($store);
+        $processor = new VettedAccountProcessor($store, $this->createStub(\Symfony\Bundle\SecurityBundle\Security::class));
         $processor->process(self::batch('on_tiktok'), new Post());
         $processor->process(self::batch('on_threads', 'threads'), new Post());
         $provider = new VettedAccountCollectionProvider($store);
@@ -76,7 +76,7 @@ final class VettedAccountWiringTest extends KernelTestCase
     public function test_a_platform_it_does_not_know_is_refused_by_name(): void
     {
         $connection = $this->socialAccountDatabase();
-        $processor = new VettedAccountProcessor(new DbalVettedAccountStore($connection));
+        $processor = new VettedAccountProcessor(new DbalVettedAccountStore($connection), $this->createStub(\Symfony\Bundle\SecurityBundle\Security::class));
 
         try {
             $processor->process(self::batch('someone', 'myspace'), new Post());
