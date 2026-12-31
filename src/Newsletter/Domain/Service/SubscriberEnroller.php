@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Newsletter\Domain\Service;
 
 use App\Newsletter\Domain\Entity\Subscriber;
+use App\Newsletter\Domain\Repository\SubscriberAlreadyEnrolled;
 use App\Newsletter\Domain\Repository\SubscriberRepository;
 use App\Newsletter\Domain\ValueObject\Edition;
 use App\Newsletter\Domain\ValueObject\EmailAddress;
@@ -40,19 +41,33 @@ final class SubscriberEnroller
                 now: $now,
                 edition: $edition,
             );
-            $this->repository->save($sub);
-            return EnrolmentOutcome::created($confirm);
+            try {
+                $this->repository->save($sub);
+
+                return EnrolmentOutcome::created($confirm);
+            } catch (SubscriberAlreadyEnrolled $race) {
+                $existing = $this->repository->findByEmailHash($email->hash(), $edition) ?? throw $race;
+            }
         }
 
         return match ($existing->status()) {
             SubscriberStatus::Active => EnrolmentOutcome::alreadyActive(),
-            SubscriberStatus::Pending => $this->resendPending($existing),
+            SubscriberStatus::Pending => $this->resendPending($existing, $now),
             SubscriberStatus::Unsubscribed => $this->reenrol($existing, $now, $enrolledBy),
         };
     }
 
-    private function resendPending(Subscriber $existing): EnrolmentOutcome
+    private function resendPending(Subscriber $existing, \DateTimeImmutable $now): EnrolmentOutcome
     {
+        $renewed = $existing->renewExpiredConfirmation(
+            $this->tokens->generate(),
+            $now->modify(sprintf('+%d hours', $this->confirmTtlHours)),
+            $now,
+        );
+        if ($renewed) {
+            $this->repository->save($existing);
+        }
+
         $token = $existing->confirmToken();
         \assert($token !== null, 'Pending subscriber must have a confirm token');
         return EnrolmentOutcome::resent($token);

@@ -130,6 +130,7 @@ final class SnapshotHighlightsFetcher implements DailyHighlightsSource
 
     private function cleanText(string $raw): string
     {
-        return TextCleaner::clean($raw);
+        // Direction overrides can make a link read as another address.
+        return preg_replace('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', TextCleaner::clean($raw)) ?? '';
     }
 }

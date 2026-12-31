@@ -20,7 +20,7 @@
           {% endif %}
         {% endfor %}
       {% endif %}
-      {% if highlight.link_url %}<div class="card-link"><a href="{{ highlight.link_url }}" style="color:#006663;text-decoration:underline">{{ highlight.link_title ?: highlight.link_host ?: highlight.link_url }}</a>{% if highlight.link_title and highlight.link_host %}<div class="card-link-host">{{ highlight.link_host }}</div>{% endif %}</div>{% endif %}
+      {% if highlight.link_url %}<div class="card-link"><a href="{{ highlight.link_url }}" style="color:#006663;text-decoration:underline">{{ highlight.link_host ? (highlight.link_title ?: highlight.link_host) : highlight.link_url }}</a>{% if highlight.link_title and highlight.link_host %}<div class="card-link-host">{{ highlight.link_host }}</div>{% endif %}</div>{% endif %}
       <div class="meta">
         {% if highlight.url %}<a href="{{ highlight.url }}" style="color:#657786;text-decoration:underline">{{ highlight.date }}</a>{% else %}<span style="color:#657786">{{ highlight.date }}</span>{% endif %}
         &nbsp;·&nbsp; <span class="vanity-retweets"><img src="{{ newsletter_base_url|trim('/', 'right') ~ '/metric-reposts.png' }}" width="14" height="14" alt="" style="vertical-align:middle;border:0;margin-right:2px"> {{ highlight.reposts }}</span>

@@ -3,21 +3,16 @@ declare(strict_types=1);
 
 namespace App\Newsletter\Infrastructure\Http;
 
-use App\Newsletter\Domain\Service\SubscriberEnroller;
 use App\Newsletter\Domain\Service\PublishedEditions;
 use App\Newsletter\Domain\ValueObject\Edition;
 use App\Newsletter\Domain\ValueObject\EmailAddress;
 use App\Newsletter\Domain\ValueObject\InvalidEdition;
 use App\Newsletter\Domain\ValueObject\InvalidEmailAddress;
 use App\Newsletter\Infrastructure\Config\NewsletterConfig;
-use App\Newsletter\Infrastructure\Mail\ConfirmationMailer;
-use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
-use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -48,10 +43,7 @@ final class SubscribeController extends AbstractController
     #[Route('/subscribe', name: 'newsletter_subscribe_post', methods: ['POST'])]
     public function subscribe(
         Request $request,
-        SubscriberEnroller $enroller,
-        ConfirmationMailer $confirmationMailer,
-        RateLimiterFactory $newsletterSubscribeEmailLimiter,
-        LoggerInterface $newsletterLogger,
+        DeferredSignUps $signUps,
     ): Response {
         $language = PageLanguage::ofSubmittedEdition($request);
 
@@ -83,27 +75,7 @@ final class SubscribeController extends AbstractController
             return $this->renderResponse('newsletter/subscribe-invalid.html.twig', 422, $language);
         }
 
-        // Caps confirmation mails per address so the form cannot be used to
-        // flood someone else's inbox from many IPs.
-        if (!$newsletterSubscribeEmailLimiter->create($email->hash())->consume()->isAccepted()) {
-            return $this->renderResponse('newsletter/subscribe-pending.html.twig', 200, $language);
-        }
-
-        $tokensByEdition = [];
-        foreach ($editions as $edition) {
-            $outcome = $enroller->enrol($email, self::ENROLLED_BY, $edition);
-            if ($outcome->confirmToken !== null) {
-                $tokensByEdition[] = [$edition, $outcome->confirmToken->value()];
-            }
-        }
-        if ($tokensByEdition !== []) {
-            try {
-                $confirmationMailer->sendForEditions($email, $tokensByEdition);
-            } catch (TransportExceptionInterface $e) {
-                $newsletterLogger->error('newsletter confirmation send failed', ['email' => (string) $email, 'error' => $e->getMessage()]);
-                return $this->renderResponse('newsletter/subscribe-failed.html.twig', 503, $language);
-            }
-        }
+        $signUps->defer($email, $editions);
 
         return $this->renderResponse('newsletter/subscribe-pending.html.twig', 200, $language);
     }

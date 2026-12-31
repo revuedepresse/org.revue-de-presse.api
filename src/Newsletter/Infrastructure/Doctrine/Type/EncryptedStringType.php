@@ -42,10 +42,27 @@ final class EncryptedStringType extends Type
         if (self::$key === null) {
             throw new \LogicException('EncryptedStringType not initialised; call injectKey() at boot.');
         }
+        return self::encrypt((string) $value, self::$key->next() ?? self::$key->primary());
+    }
+
+    public static function encrypt(string $plain, string $key): string
+    {
         $nonce = random_bytes(SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
-        $key = self::$key->next() ?? self::$key->primary();
-        $cipher = sodium_crypto_aead_xchacha20poly1305_ietf_encrypt((string) $value, '', $nonce, $key);
-        return $nonce . $cipher;
+
+        return $nonce . sodium_crypto_aead_xchacha20poly1305_ietf_encrypt($plain, '', $nonce, $key);
+    }
+
+    /** Null when this key does not open the value. */
+    public static function decrypt(string $raw, string $key): ?string
+    {
+        $nonce = substr($raw, 0, SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
+        $cipher = substr($raw, SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
+        if (strlen($nonce) !== SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES) {
+            return null;
+        }
+        $plain = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt($cipher, '', $nonce, $key);
+
+        return $plain === false ? null : $plain;
     }
 
     public function convertToPHPValue($value, AbstractPlatform $platform): ?string
@@ -57,14 +74,11 @@ final class EncryptedStringType extends Type
             throw new \LogicException('EncryptedStringType not initialised; call injectKey() at boot.');
         }
         $raw = is_resource($value) ? stream_get_contents($value) : (string) $value;
-        $nonce = substr($raw, 0, SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
-        $cipher = substr($raw, SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
-
-        $plain = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt($cipher, '', $nonce, self::$key->primary());
-        if ($plain === false && self::$key->next() !== null) {
-            $plain = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt($cipher, '', $nonce, self::$key->next());
+        $plain = self::decrypt($raw, self::$key->primary());
+        if ($plain === null && self::$key->next() !== null) {
+            $plain = self::decrypt($raw, self::$key->next());
         }
-        if ($plain === false) {
+        if ($plain === null) {
             throw new \RuntimeException('newsletter_encrypted_string: decryption failed');
         }
         return $plain;

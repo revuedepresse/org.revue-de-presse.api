@@ -8,8 +8,8 @@ use App\Newsletter\Domain\Repository\SubscriberRepository;
 use App\Newsletter\Domain\ValueObject\EmailAddress;
 use App\Newsletter\Domain\ValueObject\OpaqueToken;
 use App\Newsletter\Domain\ValueObject\SubscriberStatus;
+use App\Tests\Newsletter\Infrastructure\NewsletterSchema;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Uid\Ulid;
 
@@ -19,7 +19,7 @@ final class ConfirmControllerTest extends WebTestCase
     {
         $client = self::createClient();
         $this->resetSchema();
-        $client->request('GET', '/newsletter/confirm/' . str_repeat('A', 43));
+        $client->request('POST', '/newsletter/confirm/' . str_repeat('A', 43));
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'plus valide');
     }
@@ -41,7 +41,7 @@ final class ConfirmControllerTest extends WebTestCase
         );
         $repo->save($sub);
 
-        $client->request('GET', '/newsletter/confirm/' . $confirm->value());
+        $client->request('POST', '/newsletter/confirm/' . $confirm->value());
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'confirmé');
 
@@ -52,8 +52,6 @@ final class ConfirmControllerTest extends WebTestCase
     private function resetSchema(): void
     {
         $em = self::getContainer()->get(EntityManagerInterface::class);
-        $tool = new SchemaTool($em);
-        $tool->dropDatabase();
-        $tool->createSchema([$em->getClassMetadata(Subscriber::class)]);
+        NewsletterSchema::create($em);
     }
 }

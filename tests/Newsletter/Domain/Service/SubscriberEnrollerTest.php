@@ -50,6 +50,19 @@ final class SubscriberEnrollerTest extends TestCase
         self::assertTrue($second->confirmToken->equals($first->confirmToken));
     }
 
+    public function test_an_expired_confirmation_is_replaced_by_a_live_one(): void
+    {
+        $repo = new InMemorySubscriberRepository();
+        $alice = EmailAddress::fromString('alice@example.com');
+        $first = $this->makeEnroller($repo, new \DateTimeImmutable('2026-05-01T05:30:00Z'))->enrol($alice);
+        $later = new \DateTimeImmutable('2026-05-23T05:30:00Z');
+        $second = (new SubscriberEnroller($repo, new \App\Newsletter\Infrastructure\Service\RandomTokenGenerator(), new FrozenClock($later), 168, 'rdp-api'))->enrol($alice);
+
+        self::assertFalse($second->confirmToken->equals($first->confirmToken));
+        $repo->findByEmailHash($alice->hash())->confirm($second->confirmToken, $later->modify('+1 day'));
+        self::assertSame(SubscriberStatus::Active, $repo->findByEmailHash($alice->hash())->status());
+    }
+
     public function test_active_row_returns_already_active_noop(): void
     {
         $repo = new InMemorySubscriberRepository();

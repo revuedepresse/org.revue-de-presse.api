@@ -19,6 +19,7 @@ final class PublicRateLimitListenerTest extends TestCase
             newsletterPublicLimiter: $this->factory('newsletter_public', 100),
             newsletterUnsubscribePostLimiter: $this->factory('newsletter_unsubscribe_post', 100),
             newsletterSubscribePostLimiter: $this->factory('newsletter_subscribe_post', 2),
+            logger: new \Psr\Log\NullLogger(),
         );
 
         foreach ([1, 2] as $_) {
@@ -36,12 +37,33 @@ final class PublicRateLimitListenerTest extends TestCase
         self::assertNull($confirm->getResponse(), 'Other public routes keep their own budget');
     }
 
+    public function test_neither_an_encoded_path_nor_a_neighbouring_ipv6_address_opens_a_new_budget(): void
+    {
+        $listener = new PublicRateLimitListener(
+            newsletterPublicLimiter: $this->factory('newsletter_public', 100),
+            newsletterUnsubscribePostLimiter: $this->factory('newsletter_unsubscribe_post', 100),
+            newsletterSubscribePostLimiter: $this->factory('newsletter_subscribe_post', 1),
+            logger: new \Psr\Log\NullLogger(),
+        );
+
+        $first = $this->event('POST', '/newsletter/subscribe');
+        $first->getRequest()->server->set('REMOTE_ADDR', '2001:db8:1:2::1');
+        $listener($first);
+        self::assertNull($first->getResponse());
+
+        $second = $this->event('POST', '/%6eewsletter/subscribe');
+        $second->getRequest()->server->set('REMOTE_ADDR', '2001:db8:1:2:ffff::9');
+        $listener($second);
+        self::assertSame(429, $second->getResponse()?->getStatusCode());
+    }
+
     public function test_subscribe_get_is_not_charged_to_the_post_bucket(): void
     {
         $listener = new PublicRateLimitListener(
             newsletterPublicLimiter: $this->factory('newsletter_public', 100),
             newsletterUnsubscribePostLimiter: $this->factory('newsletter_unsubscribe_post', 100),
             newsletterSubscribePostLimiter: $this->factory('newsletter_subscribe_post', 1),
+            logger: new \Psr\Log\NullLogger(),
         );
 
         foreach ([1, 2] as $_) {

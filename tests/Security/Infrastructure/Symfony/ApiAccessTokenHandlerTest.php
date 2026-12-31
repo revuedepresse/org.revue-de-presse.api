@@ -20,6 +20,7 @@ class ApiAccessTokenHandlerTest extends TestCase
         $store = new InMemoryAccessTokenStore();
         $member = new Member();
         $member->setUsername('alice');
+        $member->setEnabled(true);
         $repo = $this->repoReturning($member);
 
         $store->put('plaintext-abc', '42', 900, TokenGrant::ApiKey);
@@ -37,9 +38,21 @@ class ApiAccessTokenHandlerTest extends TestCase
     {
         $store = new InMemoryAccessTokenStore();
         $store->put('plaintext-abc', '42', 900, TokenGrant::Device);
-        $handler = new ApiAccessTokenHandler($store, $this->repoReturning(new Member()));
+        $handler = new ApiAccessTokenHandler($store, $this->repoReturning((new Member())->setEnabled(true)));
 
         self::assertSame(['ROLE_USER'], $handler->getUserBadgeFrom('plaintext-abc')->getUser()->getRoles());
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith([TokenGrant::ApiKey])]
+    #[\PHPUnit\Framework\Attributes\TestWith([TokenGrant::Device])]
+    public function test_a_live_token_stops_working_once_its_member_is_disabled(TokenGrant $grant): void
+    {
+        $store = new InMemoryAccessTokenStore();
+        $store->put('plaintext-abc', '42', 900, $grant);
+        $handler = new ApiAccessTokenHandler($store, $this->repoReturning((new Member())->setEnabled(false)));
+
+        $this->expectException(\Symfony\Component\Security\Core\Exception\UserNotFoundException::class);
+        $handler->getUserBadgeFrom('plaintext-abc')->getUser();
     }
 
     public function test_throws_for_unknown_token(): void

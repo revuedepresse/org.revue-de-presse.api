@@ -4,21 +4,34 @@ declare(strict_types=1);
 namespace App\Newsletter\Infrastructure\Repository;
 
 use App\Newsletter\Domain\Entity\Subscriber;
+use App\Newsletter\Domain\Repository\SubscriberAlreadyEnrolled;
 use App\Newsletter\Domain\Repository\SubscriberRepository;
 use App\Newsletter\Domain\ValueObject\Edition;
 use App\Newsletter\Domain\ValueObject\OpaqueToken;
 use App\Newsletter\Domain\ValueObject\SubscriberStatus;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\Persistence\ManagerRegistry;
+use Symfony\Bridge\Doctrine\Types\UlidType;
 
 final class DoctrineSubscriberRepository implements SubscriberRepository
 {
-    public function __construct(private readonly EntityManagerInterface $em)
-    {}
+    public function __construct(
+        private readonly EntityManagerInterface $em,
+        private readonly ManagerRegistry $doctrine,
+    ) {}
 
     public function save(Subscriber $subscriber): void
     {
         $this->em->persist($subscriber);
-        $this->em->flush();
+        try {
+            $this->em->flush();
+        } catch (UniqueConstraintViolationException $e) {
+            // A failed flush closes the entity manager for good.
+            $this->doctrine->resetManager();
+
+            throw new SubscriberAlreadyEnrolled('this address is already enrolled in this edition', 0, $e);
+        }
     }
 
     public function findByEmailHash(string $emailHash, Edition $edition = Edition::FrenchMedia): ?Subscriber
@@ -66,13 +79,14 @@ final class DoctrineSubscriberRepository implements SubscriberRepository
             $qb->andWhere('s.edition = :edition')->setParameter('edition', $edition->value);
         }
 
-        $offset = 0;
         do {
-            $rows = $qb->setFirstResult($offset)->setMaxResults($batchSize)->getQuery()->getResult();
+            $rows = $qb->setMaxResults($batchSize)->getQuery()->getResult();
             foreach ($rows as $row) {
                 yield $row;
             }
-            $offset += $batchSize;
+            if ($rows !== []) {
+                $qb->andWhere('s.id > :last')->setParameter('last', end($rows)->id(), UlidType::NAME);
+            }
             $this->em->clear();
         } while (count($rows) === $batchSize);
     }

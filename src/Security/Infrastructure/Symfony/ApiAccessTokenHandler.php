@@ -37,7 +37,7 @@ final class ApiAccessTokenHandler implements AccessTokenHandlerInterface
     {
         /** @var Member|null $member */
         $member = $this->memberRepository->find((int) $memberId);
-        if ($member === null) {
+        if ($member === null || !$member->isEnabled()) {
             return null;
         }
 

@@ -119,9 +119,23 @@ class Subscriber
         $this->unsubToken = $unsubToken->value();
         $this->enrolledBy = $enrolledBy;
         $this->enrolledAt = $now;
-        $this->confirmedAt = null;
-        $this->unsubscribedAt = null;
         $this->updatedAt = $now;
+    }
+
+    /** Replaces a pending confirmation whose token has expired; a live one is kept. */
+    public function renewExpiredConfirmation(OpaqueToken $confirmToken, \DateTimeImmutable $confirmExpiresAt, \DateTimeImmutable $now): bool
+    {
+        if ($this->status !== SubscriberStatus::Pending) {
+            throw new InvalidStatusTransition(sprintf('cannot renew a confirmation from %s', $this->status->value));
+        }
+        if ($this->confirmToken !== null && ($this->confirmExpiresAt === null || $now <= $this->confirmExpiresAt)) {
+            return false;
+        }
+        $this->confirmToken = $confirmToken->value();
+        $this->confirmExpiresAt = $confirmExpiresAt;
+        $this->updatedAt = $now;
+
+        return true;
     }
 
     public function confirm(OpaqueToken $token, \DateTimeImmutable $now): void
@@ -142,6 +156,7 @@ class Subscriber
         $this->confirmToken = null;
         $this->confirmExpiresAt = null;
         $this->confirmedAt = $now;
+        $this->unsubscribedAt = null;
         $this->updatedAt = $now;
     }
 
@@ -159,7 +174,7 @@ class Subscriber
         $this->updatedAt = $now;
     }
 
-    // A null $issue (a key rotation touching the row) keeps the recorded issue.
+    // A null $issue keeps the recorded issue.
     public function markSent(\DateTimeImmutable $when, ?\DateTimeImmutable $issue = null): void
     {
         $this->lastSentAt = $when;
