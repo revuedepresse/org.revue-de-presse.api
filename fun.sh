@@ -362,7 +362,7 @@ function run_doctrine_migrations() {
         exec \
         --user "${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID}" \
         -T app \
-        /bin/bash -c 'bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration'
+        /bin/bash -c 'PGOPTIONS="-c statement_timeout=0" bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration'
 
     printf '%s.%s' 'Finished applying Doctrine migrations' $'\n'
 }
