@@ -49,6 +49,7 @@ function install_build_toolchain() {
         ca-certificates \
         gcc \
         libicu-dev \
+        libonig-dev \
         libpq-dev \
         libsodium-dev \
         unzip \
@@ -59,6 +60,7 @@ function install_service_runtime_packages() {
     apt_install service \
         ca-certificates \
         libicu72 \
+        libonig5 \
         libpq5 \
         libsodium23
 }
@@ -71,6 +73,7 @@ function install_app_packages() {
         ca-certificates \
         git \
         libicu72 \
+        libonig5 \
         libpq5 \
         libsodium23 \
         unzip
@@ -109,6 +112,7 @@ function build_php_extensions() {
       docker-php-ext-install -j"${PHP_BUILD_JOBS:-2}" \
           bcmath \
           intl \
+          mbstring \
           pcntl \
           pdo_pgsql \
           sodium
@@ -127,10 +131,9 @@ function build_xdebug() {
     local xdebug_logfile=/tmp/install_xdebug.log
 
     if (
-      # 3.5.x is the first xdebug line with PHP 8.5 support (3.4.7 was the
-      # last 3.4.x; building it against PHP 8.5 fails at the ZEND_MODULE_API
-      # check). Bump to a 3.5.x release when raising the base PHP version.
-      version=3.5.1
+      # Xdebug refuses to configure against a PHP minor its line predates:
+      # 3.5.x stops at 8.5, 3.6.x is the first to accept 8.6.
+      version=3.6.0alpha1
       wget https://github.com/xdebug/xdebug/archive/${version}.zip \
       --output-document /tmp/${version}.zip
       cd /tmp || exit

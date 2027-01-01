@@ -89,7 +89,7 @@
     "config": {
         "bin-dir": "bin",
         "platform": {
-            "php": "8.5.14"
+            "php": "8.6.1"
         },
         "sort-packages": true,
         "allow-plugins": {

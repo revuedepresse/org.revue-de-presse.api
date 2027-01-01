@@ -1,7 +1,7 @@
-ARG         PHP_VERSION=8.5.12
+ARG         PHP_VERSION=8.6.1
 # Pinned by digest so a rebuild is the same build. The tag
 # php@${PHP_DIGEST} still moves as the image is rebuilt.
-ARG        PHP_DIGEST=sha256:eec275cd99580e0a6e103dd343a7c160c86917003f6b9bba2d4c75d82419c683
+ARG        PHP_DIGEST=sha256:fe7829b20fac2aa8cf4465eb1f8405f786ed6d597fba7e53040c0c74de3225fd
 
 
 FROM        php@${PHP_DIGEST} AS builder

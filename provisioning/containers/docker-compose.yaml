@@ -79,9 +79,9 @@ services:
         user: '65532:101'
         # Read-only, except the state written at runtime.
         volumes:
-            - './service/templates/extensions.ini.dist:/etc/php-8.5/conf.d/zz-extensions.ini:ro'
-            - './service/templates/docker.conf:/etc/php-8.5/php-fpm.d/docker.conf:ro'
-            - './service/templates/empty.conf:/etc/php-8.5/php-fpm.d/zz-docker.conf:ro'
+            - './service/templates/extensions.ini.dist:/etc/php-8.6/conf.d/zz-extensions.ini:ro'
+            - './service/templates/docker.conf:/etc/php-8.6/php-fpm.d/docker.conf:ro'
+            - './service/templates/empty.conf:/etc/php-8.6/php-fpm.d/zz-docker.conf:ro'
             - '../../../shared/:/var/www/shared/:ro'
             - '../../../shared/latest_cache/:/var/www/shared/latest_cache/'
             - '../../../shared/log/:/var/www/shared/log/'
@@ -89,7 +89,7 @@ services:
             - '../../../shared/media/:/var/www/shared/media/'
             - type: bind
               source: './service/templates/www.conf'
-              target: '/etc/php-8.5/php-fpm.d/www.conf'
+              target: '/etc/php-8.6/php-fpm.d/www.conf'
               read_only: true
               bind:
                   create_host_path: false
