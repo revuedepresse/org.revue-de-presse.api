@@ -88,6 +88,60 @@ final class PicturesInDocumentTest extends TestCase
         self::assertSame([], (new PicturesInDocument())->of(base64_encode($document)));
     }
 
+    // An outlet that went live keeps the preview of its broadcast beside every post.
+    private const AUTHOR_WHO_WENT_LIVE = 't(author,t(status,t(embed,t(external,'
+        . 't(thumb,"https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:a/logo",-,t,t),-,t,t),-,t,t),-,t,t)';
+
+    public function test_a_video_shows_its_still_and_not_the_author_s_last_broadcast(): void
+    {
+        $document = 't(likeCount,11,-,t(embed,t(cid,"video",-,'
+            . 't(aspectRatio,t(width,1080,<,t(height,1920,-,t,t),t),<,t(\'$type\',"app.bsky.embed.video#view",-,t,t),t),'
+            . 't(thumbnail,"https://video.bsky.app/watch/did%3Aplc%3Aa/video/thumbnail.jpg",<,'
+            . 't(playlist,"https://video.bsky.app/watch/did%3Aplc%3Aa/video/playlist.m3u8",-,t,t),t)),-,'
+            . self::AUTHOR_WHO_WENT_LIVE . ',t),t)';
+
+        $seen = (new PicturesInDocument())->of(base64_encode($document));
+
+        self::assertSame([[
+            'thumb' => 'https://video.bsky.app/watch/did:plc:a/video/thumbnail.jpg',
+            'full' => 'https://video.bsky.app/watch/did:plc:a/video/thumbnail.jpg',
+            'alt' => '',
+            'kind' => 'picture',
+            'height' => 1920,
+            'width' => 1080,
+        ]], $seen);
+    }
+
+    public function test_a_post_of_text_alone_does_not_borrow_the_author_s_last_broadcast(): void
+    {
+        $document = 't(likeCount,11,-,' . self::AUTHOR_WHO_WENT_LIVE . ',t(uri,"at://a",-,t,t))';
+
+        self::assertSame([], (new PicturesInDocument())->of(base64_encode($document)));
+    }
+
+    public function test_a_gallery_shows_its_first_picture(): void
+    {
+        $document = 't(embed,t(items,[pairs(['
+            . 'string("thumbnail")-string("https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:a/one"),'
+            . 'string("fullsize")-string("https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:a/one"),'
+            . 'string("alt")-string([])])],-,t,t),-,t,t)';
+
+        $seen = (new PicturesInDocument())->of(base64_encode($document));
+
+        self::assertSame('https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:a/one', $seen[0]['thumb']);
+        self::assertSame('https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:a/one', $seen[0]['full']);
+    }
+
+    public function test_a_post_quoting_another_shows_its_own_picture(): void
+    {
+        $document = 't(embed,t(record,t(thumb,"https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:b/quoted",-,t,t),-,'
+            . 't(media,t(images,[pairs([string("thumb")-string("https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:a/own")])],-,t,t),-,t,t),t),-,t,t)';
+
+        $seen = (new PicturesInDocument())->of(base64_encode($document));
+
+        self::assertSame('https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:a/own', $seen[0]['thumb']);
+    }
+
     public function test_a_post_with_nothing_to_show_states_no_picture(): void
     {
         self::assertSame([], (new PicturesInDocument())->of(base64_encode('t(text,"rien",-,t,t')));
