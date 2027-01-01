@@ -6,17 +6,17 @@
 # has no credential for dhi.io, so pointing docker-compose at this file before
 # that login exists would fail the build at FROM.
 
-ARG         DHI_PHP=8.5
+ARG         DHI_PHP=8.6
 
 # Pinned by digest, not by tag, so a deploy builds the same image today and in
 # a month. The tags these came from move as the base is rebuilt for CVEs; the
 # mirror preserves the digest, because a manifest is content addressed, so the
 # same pin resolves upstream and in the mirror.
 #
-#   dhi.io/php:8.5-dev  as of 2026-12-20
-ARG         DHI_DEV_DIGEST=sha256:a5aa7117c5c0c632a808b3db6d998788144b0080739cb3c2c0720717342d6ef9
-#   dhi.io/php:8.5-fpm  as of 2026-12-20
-ARG         DHI_FPM_DIGEST=sha256:525eac1e12166ab9251eeadc9dc08c10808cf1f8abf6204ea23a38d51ad24cf1
+#   dhi.io/php:8.6-dev  as of 2027-01-01
+ARG         DHI_DEV_DIGEST=sha256:3cc03037ec92b4021af60e7a587330d5de76ea6c91914a1f23b53ff456656fa0
+#   dhi.io/php:8.6-fpm  as of 2027-01-01
+ARG         DHI_FPM_DIGEST=sha256:5ff676f135640020022dc4aff762f88d0ee37117f83b67348ff85757b95a216d
 
 # Where the hardened base is pulled from. The deploy host has no credential for
 # dhi.io, so its builds take the same images from the registry it is already
@@ -63,7 +63,7 @@ ARG         PROJECT_DIR="${PROJECT:-org.example.api}"
 # The ABI directory the extensions were compiled for. Both stages come from one
 # base, so it matches; a mismatch shows up as a missing extension when php -m
 # is run against the built image, which is how this image is checked.
-ARG         PHP_ABI=no-debug-non-zts-20250925
+ARG         PHP_ABI=no-debug-non-zts-20261112
 
 COPY        --from=builder /staging/ext/ /usr/lib/php/extensions/${PHP_ABI}/
 COPY        --from=builder /staging/ini/ /etc/php-${DHI_PHP}/conf.d/
@@ -73,7 +73,7 @@ COPY        --from=builder /staging/lib/libpq.so.5 /usr/lib/libpq.so.5
 
 ENV         SERVICE_SOCKET="/var/www/${PROJECT_DIR}/var/run/service.sock"
 
-HEALTHCHECK CMD ["/opt/php-8.5/bin/php", "-r", "exit(@stream_socket_client('unix://' . getenv('SERVICE_SOCKET'), $e, $s, 2) ? 0 : 1);"]
+HEALTHCHECK CMD ["/opt/php-8.6/bin/php", "-r", "exit(@stream_socket_client('unix://' . getenv('SERVICE_SOCKET'), $e, $s, 2) ? 0 : 1);"]
 
 # The base already runs unprivileged as 65532. Stated so a reader does not have
 # to know that, and so a change to it is visible in the diff.
