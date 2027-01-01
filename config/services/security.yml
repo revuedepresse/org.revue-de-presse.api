@@ -195,6 +195,7 @@ services:
         arguments:
             $tokenMintLimiterFactory:        '@limiter.token_mint'
             $deviceTokenMintLimiterFactory:  '@limiter.device_token_mint'
+            $tiktokExchangeLimiterFactory:   '@limiter.tiktok_exchange'
             $highlightsLimiterFactory:       '@limiter.highlights'
             $docsLimiterFactory:             '@limiter.docs'
             $logger: '@logger'

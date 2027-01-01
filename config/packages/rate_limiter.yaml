@@ -17,6 +17,13 @@ framework:
             rate: { interval: '1 minute', amount: 1 }
             cache_pool: cache.rate_limiter
             lock_factory: lock.rate_limiter.factory
+        tiktok_exchange:
+            # One call per login, made by hand.
+            policy: 'sliding_window'
+            limit: 5
+            interval: '10 minutes'
+            cache_pool: cache.rate_limiter
+            lock_factory: lock.rate_limiter.factory
         highlights:
             policy: 'sliding_window'
             limit: 300
