@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\NewsReview\Infrastructure\Repository;
 
+use App\NewsReview\Domain\Picture\SketchedRecords;
 use App\NewsReview\Domain\Snapshot\PostPictures;
 use App\NewsReview\Domain\Snapshot\PublisherList;
 use App\NewsReview\Domain\Snapshot\Ranking;
@@ -19,6 +20,7 @@ final class SnapshotReaderShowingPictures implements SnapshotReader
     public function __construct(
         private readonly SnapshotReader $snapshots,
         private readonly PostPictures $pictures,
+        private readonly SketchedRecords $sketched,
     ) {
     }
 
@@ -52,6 +54,6 @@ final class SnapshotReaderShowingPictures implements SnapshotReader
             $records[$at]['illustrations'] = $shown[(string) ($record['publication_id'] ?? '')] ?? [];
         }
 
-        return $records;
+        return $this->sketched->of($records);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\NewsReview\Infrastructure\Repository;
 
 use App\NewsReview\Domain\Snapshot\PicturesInDocument;
+use App\NewsReview\Domain\Picture\SketchedRecords;
 use App\NewsReview\Domain\Snapshot\CurrentDayReader;
 use App\NewsReview\Domain\Snapshot\PublicationText;
 use App\NewsReview\Domain\Snapshot\PublisherList;
@@ -29,6 +30,7 @@ final class DbalCurrentDayReader implements CurrentDayReader
     public function __construct(
         private readonly Connection $connection,
         private readonly PublisherListUris $listUris,
+        private readonly SketchedRecords $sketched,
         private readonly PicturesInDocument $pictures = new PicturesInDocument(),
     ) {
     }
@@ -86,7 +88,7 @@ SQL,
 
         $pictures = $this->pictures;
 
-        return array_map(
+        return $this->sketched->of(array_map(
             static fn(array $row): array => [
                 'publication_id' => (string) $row['document_id'],
                 'screen_name'    => (string) $row['screen_name'],
@@ -100,7 +102,7 @@ SQL,
                 ),
             ],
             $rows,
-        );
+        ));
     }
 
     /** Dates a post the way a stored snapshot dates one. */
