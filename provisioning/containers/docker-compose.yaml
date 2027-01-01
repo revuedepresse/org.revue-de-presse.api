@@ -4,6 +4,7 @@ services:
         build:
             context: .
             dockerfile: './app/Dockerfile'
+        init: true
         env_file:
             - '../../.env.local'
         environment:
