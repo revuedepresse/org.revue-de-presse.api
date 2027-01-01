@@ -34,6 +34,8 @@ jobs:
         tag:
           - 8.5-fpm
           - 8.5-dev
+          - 8.6-fpm
+          - 8.6-dev
 
     steps:
       # Deliberately no marketplace actions here. The runner already has the
@@ -90,7 +92,7 @@ jobs:
           docker logout dhi.io  || true
           docker logout ghcr.io || true
 
-  # Each run republishes the two tags. When upstream has moved, the indexes
+  # Each run republishes every tag. When upstream has moved, the indexes
   # they pointed at before stay in the registry with no tag on them, and so do
   # the per-architecture manifests underneath. A private package is billed for
   # what it stores, so they are removed here rather than left to accumulate.
@@ -130,7 +132,7 @@ jobs:
           fi
 
           keep="$(mktemp)"
-          for tag in 8.5-fpm 8.5-dev; do
+          for tag in 8.5-fpm 8.5-dev 8.6-fpm 8.6-dev; do
             reference="ghcr.io/${OWNER}/php:${tag}"
 
             # --format prints no trailing newline, so each value is put on a
@@ -182,11 +184,11 @@ jobs:
 
           sort -u -o "${keep}" "${keep}"
 
-          # Two tags, each an index naming at least two children: fewer than
-          # six digests means an inspect came back short, and pruning against a
+          # Four tags, each an index naming at least two children: fewer than
+          # twelve digests means an inspect came back short, and pruning against a
           # short list deletes what the tags still need.
           kept="$(wc -l < "${keep}")"
-          if [ "${kept}" -lt 6 ]; then
+          if [ "${kept}" -lt 12 ]; then
             echo "::error::only ${kept} digest(s) resolved from the tags; refusing to prune"
             exit 1
           fi
