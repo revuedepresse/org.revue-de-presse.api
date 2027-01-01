@@ -17,8 +17,9 @@ final class PicturesInDocument
     // A picture is written either as a pair, under a post's own images, or
     // as a term, under the preview of a link. Both forms appear in the
     // store, so both are read.
-    private const SHOWN_AS_PAIR = '/string\("thumb"\)-string\("([^"]+)"\)/';
-    private const SHOWN_AS_TERM = '/t\(thumb,"([^"]+)"/';
+    // A video and a gallery call it a thumbnail.
+    private const SHOWN_AS_PAIR = '/string\("thumb(?:nail)?"\)-string\("([^"]+)"\)/';
+    private const SHOWN_AS_TERM = '/t\(thumb(?:nail)?,"([^"]+)"/';
     private const FULL = '/string\("fullsize"\)-string\("([^"]+)"\)/';
     private const DESCRIBED = '/string\("alt"\)-string\(("([^"]*)"|\[\])\)/';
     private const SHAPED = '/string\("height"\)-number\((\d+)\),string\("width"\)-number\((\d+)\)/';
@@ -48,63 +49,83 @@ final class PicturesInDocument
     }
 
     /**
-     * The avatar and the banner of the outlet sit in the same document, so
-     * only what the embed itself holds is a picture the post shows. The
-     * term is walked to its matching close rather than to a marker: `,<,`
-     * and `-` are the tree's own balance, and appear inside the embed as
-     * often as after it.
+     * The author sits in the same document, with an avatar, a banner and the
+     * preview of whatever they last broadcast, so only what the embed itself
+     * holds is a picture the post shows. A post that quotes another keeps its
+     * own pictures apart from the quoted one's, under `media`.
      */
     private function embedOf(string $read): ?string
     {
-        $at = strpos($read, 't(embed,');
+        $embed = $this->valueOf($read, 'embed');
 
-        if ($at === false) {
+        return $embed === null ? null : ($this->valueOf($embed, 'media') ?? $embed);
+    }
+
+    /**
+     * What a tree holds under a key. A node is written
+     * `t(Key, Value, Balance, Left, Right)`: the two last are other keys of
+     * the same tree, never part of the value.
+     */
+    private function valueOf(string $tree, string $key): ?string
+    {
+        if (!str_starts_with($tree, 't(')) {
             return null;
         }
 
-        $depth = 0;
-        $quoted = false;
-        $length = strlen($read);
+        $parts = $this->argumentsOf($tree);
 
-        for ($seen = $at; $seen < $length; $seen++) {
-            $letter = $read[$seen];
+        if ($parts[0] === $key) {
+            return $parts[1] ?? null;
+        }
 
-            if ($quoted) {
-                if ($letter === '\\') {
-                    $seen++;
+        foreach (array_slice($parts, 3, 2) as $branch) {
+            $value = $this->valueOf($branch, $key);
 
-                    continue;
-                }
-
-                if ($letter === '"') {
-                    $quoted = false;
-                }
-
-                continue;
-            }
-
-            if ($letter === '"') {
-                $quoted = true;
-
-                continue;
-            }
-
-            if ($letter === '(' || $letter === '[') {
-                $depth++;
-
-                continue;
-            }
-
-            if ($letter === ')' || $letter === ']') {
-                $depth--;
-
-                if ($depth === 0) {
-                    return substr($read, $at, $seen - $at + 1);
-                }
+            if ($value !== null) {
+                return $value;
             }
         }
 
-        return substr($read, $at);
+        return null;
+    }
+
+    /**
+     * @return non-empty-list<string>
+     */
+    private function argumentsOf(string $node): array
+    {
+        $arguments = [];
+        $start = 2;
+        $depth = 0;
+        $quote = null;
+        $length = strlen($node);
+
+        for ($seen = $start; $seen < $length; $seen++) {
+            $letter = $node[$seen];
+
+            if ($quote !== null) {
+                if ($letter === '\\') {
+                    $seen++;
+                } elseif ($letter === $quote) {
+                    $quote = null;
+                }
+            } elseif ($letter === '"' || $letter === "'") {
+                $quote = $letter;
+            } elseif ($letter === '(' || $letter === '[') {
+                $depth++;
+            } elseif (($letter === ')' || $letter === ']') && $depth > 0) {
+                $depth--;
+            } elseif ($letter === ')') {
+                break;
+            } elseif ($letter === ',' && $depth === 0) {
+                $arguments[] = substr($node, $start, $seen - $start);
+                $start = $seen + 1;
+            }
+        }
+
+        $arguments[] = substr($node, $start, $seen - $start);
+
+        return $arguments;
     }
 
     /**
@@ -122,6 +143,7 @@ final class PicturesInDocument
 
         $alt = preg_match(self::DESCRIBED, $embed, $described) === 1 ? ($described[2] ?? '') : '';
         $linked = str_contains($embed, 't(external,');
+        $address = str_replace('%3A', ':', $address);
 
         $picture = [
             'thumb' => $address,
@@ -130,11 +152,27 @@ final class PicturesInDocument
             'kind' => $linked ? 'link' : 'picture',
         ];
 
-        if (!$linked && preg_match(self::SHAPED, $embed, $shaped) === 1) {
-            $picture['height'] = (int) $shaped[1];
-            $picture['width'] = (int) $shaped[2];
+        return [$linked ? $picture : $picture + $this->shapeOf($embed)];
+    }
+
+    /**
+     * @return array{height?: int, width?: int}
+     */
+    private function shapeOf(string $embed): array
+    {
+        if (preg_match(self::SHAPED, $embed, $shaped) === 1) {
+            return ['height' => (int) $shaped[1], 'width' => (int) $shaped[2]];
         }
 
-        return [$picture];
+        $shape = $this->valueOf($embed, 'aspectRatio');
+
+        if ($shape === null) {
+            return [];
+        }
+
+        $height = (int) $this->valueOf($shape, 'height');
+        $width = (int) $this->valueOf($shape, 'width');
+
+        return $height > 0 && $width > 0 ? ['height' => $height, 'width' => $width] : [];
     }
 }
