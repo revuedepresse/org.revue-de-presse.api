@@ -17,6 +17,7 @@ final class RateLimitSubscriber implements EventSubscriberInterface
     public function __construct(
         private readonly RateLimiterFactory $tokenMintLimiterFactory,
         private readonly RateLimiterFactory $deviceTokenMintLimiterFactory,
+        private readonly RateLimiterFactory $tiktokExchangeLimiterFactory,
         private readonly RateLimiterFactory $highlightsLimiterFactory,
         private readonly RateLimiterFactory $docsLimiterFactory,
         private readonly LoggerInterface $logger,
@@ -71,6 +72,9 @@ final class RateLimitSubscriber implements EventSubscriberInterface
         }
         if (self::names($path, '/api/device-tokens')) {
             return $this->deviceTokenMintLimiterFactory;
+        }
+        if (self::names($path, '/api/tiktok/oauth/exchange')) {
+            return $this->tiktokExchangeLimiterFactory;
         }
         if (str_starts_with($path, '/api/docs')) {
             return $this->docsLimiterFactory;

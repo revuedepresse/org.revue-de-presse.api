@@ -20,6 +20,7 @@ class RateLimitSubscriberTest extends TestCase
         $subscriber = new RateLimitSubscriber(
             tokenMintLimiterFactory: $this->permissiveFactory('token_mint'),
             deviceTokenMintLimiterFactory: $this->permissiveFactory('device_token_mint'),
+            tiktokExchangeLimiterFactory: $this->permissiveFactory('tiktok_exchange'),
             highlightsLimiterFactory: $this->tightFactory('highlights'),
             docsLimiterFactory: $this->tightFactory('docs'),
             logger: new NullLogger(),
@@ -37,6 +38,7 @@ class RateLimitSubscriberTest extends TestCase
         $subscriber = new RateLimitSubscriber(
             tokenMintLimiterFactory: $this->permissiveFactory('token_mint'),
             deviceTokenMintLimiterFactory: $this->permissiveFactory('device_token_mint'),
+            tiktokExchangeLimiterFactory: $this->permissiveFactory('tiktok_exchange'),
             highlightsLimiterFactory: $this->tightFactory('highlights'),
             docsLimiterFactory: $this->tightFactory('docs'),
             logger: new NullLogger(),
@@ -56,6 +58,7 @@ class RateLimitSubscriberTest extends TestCase
         $subscriber = new RateLimitSubscriber(
             tokenMintLimiterFactory: $this->permissiveFactory('token_mint'),
             deviceTokenMintLimiterFactory: $this->permissiveFactory('device_token_mint'),
+            tiktokExchangeLimiterFactory: $this->permissiveFactory('tiktok_exchange'),
             highlightsLimiterFactory: $factory,
             docsLimiterFactory: $this->permissiveFactory('docs'),
             logger: new NullLogger(),
@@ -85,6 +88,7 @@ class RateLimitSubscriberTest extends TestCase
         $subscriber = new RateLimitSubscriber(
             tokenMintLimiterFactory: $this->permissiveFactory('token_mint'),
             deviceTokenMintLimiterFactory: $this->permissiveFactory('device_token_mint'),
+            tiktokExchangeLimiterFactory: $this->permissiveFactory('tiktok_exchange'),
             highlightsLimiterFactory: $factory,
             docsLimiterFactory: $this->permissiveFactory('docs'),
             logger: new NullLogger(),
@@ -106,6 +110,7 @@ class RateLimitSubscriberTest extends TestCase
         $subscriber = new RateLimitSubscriber(
             tokenMintLimiterFactory: $this->permissiveFactory('token_mint'),
             deviceTokenMintLimiterFactory: $this->tightFactory('device_token_mint', limit: 1),
+            tiktokExchangeLimiterFactory: $this->permissiveFactory('tiktok_exchange'),
             highlightsLimiterFactory: $this->permissiveFactory('highlights'),
             docsLimiterFactory: $this->permissiveFactory('docs'),
             logger: new NullLogger(),
@@ -122,6 +127,36 @@ class RateLimitSubscriberTest extends TestCase
     public static function spellings(): array
     {
         return [['/api/device-tokens'], ['/%61pi/device-tokens'], ['/api/device%2Dtokens'], ['/api/device-tokens.json']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('exchangeSpellings')]
+    public function test_every_spelling_of_the_tiktok_exchange_spends_its_own_budget(string $path): void
+    {
+        $subscriber = new RateLimitSubscriber(
+            tokenMintLimiterFactory: $this->permissiveFactory('token_mint'),
+            deviceTokenMintLimiterFactory: $this->permissiveFactory('device_token_mint'),
+            tiktokExchangeLimiterFactory: $this->tightFactory('tiktok_exchange', limit: 1),
+            highlightsLimiterFactory: $this->permissiveFactory('highlights'),
+            docsLimiterFactory: $this->permissiveFactory('docs'),
+            logger: new NullLogger(),
+            enabled: true,
+        );
+
+        $subscriber->onKernelRequest($this->makeEvent('POST', '/api/tiktok/oauth/exchange'));
+        $second = $this->makeEvent('POST', $path);
+        $subscriber->onKernelRequest($second);
+        self::assertSame(429, $second->getResponse()?->getStatusCode());
+
+        foreach (['/api/tiktok/oauth/callback', '/api/tiktok/webhook/callback'] as $other) {
+            $event = $this->makeEvent('GET', $other);
+            $subscriber->onKernelRequest($event);
+            self::assertNull($event->getResponse(), $other);
+        }
+    }
+
+    public static function exchangeSpellings(): array
+    {
+        return [['/api/tiktok/oauth/exchange'], ['/api/tiktok/oauth%2Fexchange'], ['/api/%74iktok/oauth/exchange']];
     }
 
     public function test_ipv4_addresses_written_as_ipv6_keep_their_own_budget(): void
