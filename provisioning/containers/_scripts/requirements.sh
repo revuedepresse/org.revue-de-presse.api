@@ -49,9 +49,12 @@ function install_build_toolchain() {
         ca-certificates \
         gcc \
         libicu-dev \
+        libjpeg62-turbo-dev \
         libonig-dev \
+        libpng-dev \
         libpq-dev \
         libsodium-dev \
+        libwebp-dev \
         unzip \
         wget
 }
@@ -73,9 +76,14 @@ function install_app_packages() {
         ca-certificates \
         git \
         libicu72 \
+        libjpeg62-turbo \
         libonig5 \
+        libpng16-16 \
         libpq5 \
         libsodium23 \
+        libwebp7 \
+        libwebpdemux2 \
+        libwebpmux3 \
         unzip
 }
 
@@ -125,6 +133,23 @@ function build_php_extensions() {
     printf '%s%s' '✅ Built PHP extensions successfully.' $'\n' 1>&2
 }
 
+# Reads the pictures the sketches are made from. Only the app image has it: the
+# image that serves the public never unpacks a picture.
+function build_gd() {
+    local gd_logfile=/tmp/install_gd.log
+
+    if ! (
+      docker-php-ext-configure gd --with-jpeg --with-webp
+      docker-php-ext-install -j"${PHP_BUILD_JOBS:-2}" gd
+    ) > "${gd_logfile}" 2>&1; then
+        printf '%s%s' '❌ Failed to install the gd extension — log:' $'\n' 1>&2
+        cat "${gd_logfile}" 1>&2
+        kill -s TERM "${install_requirements_pid}"
+        return 1
+    fi
+    printf '%s%s' '✅ Built the gd extension successfully.' $'\n' 1>&2
+}
+
 # Built in the builder stage and copied only into the app image: a debugger
 # has no business in the image that serves the public.
 function build_xdebug() {
@@ -164,7 +189,7 @@ function assert_php_extensions() {
     # pdo_sqlite is bundled with the base rather than built here, but the test
     # suite runs on sqlite:///:memory:, so it is a real dependency and the
     # purge above could take it away. Asserted for that reason.
-    local required_extensions=(bcmath curl intl mbstring pcntl pdo_pgsql pdo_sqlite sodium)
+    local required_extensions=(bcmath curl intl mbstring pcntl pdo_pgsql pdo_sqlite sodium "$@")
     local php_modules_capture=/tmp/php-m-modules.txt
     local php_modules_exit
     php -m > "${php_modules_capture}" 2>&1
@@ -200,6 +225,10 @@ function assert_php_extensions() {
 function install_builder_requirements() {
     install_build_toolchain
     build_php_extensions
+
+    if [ "${BUILD_GD:-0}" = '1' ]; then
+        build_gd
+    fi
 
     # Only when the stage is building for the app image. Left out, xdebug.so
     # would sit in the same extension directory the service image copies.
@@ -246,7 +275,7 @@ function install_app_image_requirements() {
     add_system_user_group
     install_app_packages
     purge_base_build_tools
-    assert_php_extensions
+    assert_php_extensions gd
 
     # Docker Desktop on macOS bind-mounts /start.sh through gRPC-FUSE /
     # virtiofs; chown/chmod against it either no-op or surface confusing

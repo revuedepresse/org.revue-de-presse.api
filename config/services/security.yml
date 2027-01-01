@@ -66,6 +66,13 @@ services:
             $connection: '@doctrine.dbal.default_connection'
             $logger: '@logger'
 
+    App\NewsReview\Domain\Picture\SketchedRecords: ~
+    App\NewsReview\Domain\Picture\SketchArtist: ~
+    App\NewsReview\Domain\Picture\PictureSketches:
+        class: App\NewsReview\Infrastructure\Picture\DbalPictureSketches
+    App\NewsReview\Domain\Picture\PictureSquares:
+        class: App\NewsReview\Infrastructure\Picture\HttpPictureSquares
+
     App\NewsReview\Infrastructure\Repository\SnapshotReaderShowingCurrentAvatars:
         arguments:
             $snapshots: '@App\NewsReview\Infrastructure\Repository\FilesystemSnapshotReader'
@@ -76,6 +83,7 @@ services:
         arguments:
             $snapshots: '@App\NewsReview\Infrastructure\Repository\SnapshotReaderShowingCurrentAvatars'
             $pictures: '@App\NewsReview\Domain\Snapshot\PostPictures'
+            $sketched: '@App\NewsReview\Domain\Picture\SketchedRecords'
 
     App\NewsReview\Domain\Snapshot\Filter\HighlightFilters: ~
     App\NewsReview\Domain\Snapshot\Filter\HighlightNormalizer: ~
@@ -167,6 +175,11 @@ services:
             $store: '@App\NewsReview\Infrastructure\Database\DbalVettedAccountStore'
         tags:
             - { name: 'api_platform.state_processor' }
+
+    App\NewsReview\Infrastructure\Console\SketchPicturesCommand:
+        arguments:
+            $settled: '@App\NewsReview\Domain\Snapshot\SnapshotReader'
+            $running: '@App\NewsReview\Infrastructure\Repository\DbalCurrentDayReader'
 
     App\NewsReview\Infrastructure\Console\RecordRankingFrameCommand:
         arguments:

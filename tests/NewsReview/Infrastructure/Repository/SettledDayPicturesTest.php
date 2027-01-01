@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\NewsReview\Infrastructure\Repository;
 
+use App\NewsReview\Domain\Picture\SketchedRecords;
 use App\NewsReview\Domain\Snapshot\PostPictures;
 use App\NewsReview\Domain\Snapshot\PublisherList;
 use App\NewsReview\Domain\Snapshot\Ranking;
 use App\NewsReview\Domain\Snapshot\SnapshotReader;
 use App\NewsReview\Infrastructure\Repository\SnapshotReaderShowingPictures;
+use App\Tests\NewsReview\Infrastructure\Picture\HeldSketches;
 use PHPUnit\Framework\TestCase;
 
 final class SettledDayPicturesTest extends TestCase
@@ -65,6 +67,7 @@ final class SettledDayPicturesTest extends TestCase
         $reader = new SnapshotReaderShowingPictures(
             $this->dayOf([['publication_id' => 'p1', 'text' => 'un texte']]),
             $this->picturesOf(['p1' => $picture]),
+            new SketchedRecords(new HeldSketches()),
         );
 
         $seen = $reader->read('2026-01-27');
@@ -73,11 +76,26 @@ final class SettledDayPicturesTest extends TestCase
         self::assertSame('un texte', $seen[0]['text'], 'the record it was written with is kept');
     }
 
+    public function test_a_picture_is_served_with_the_sketch_held_for_it(): void
+    {
+        $reader = new SnapshotReaderShowingPictures(
+            $this->dayOf([['publication_id' => 'p1']]),
+            $this->picturesOf(['p1' => [['thumb' => 'one', 'alt' => 'un dessin'], ['thumb' => 'two']]]),
+            new SketchedRecords(new HeldSketches(['one' => '1fff'])),
+        );
+
+        self::assertSame(
+            [['thumb' => 'one', 'alt' => 'un dessin', 'sketch' => '1fff'], ['thumb' => 'two']],
+            $reader->read('2026-01-27')[0]['illustrations'],
+        );
+    }
+
     public function test_a_post_that_carried_none_is_served_without_pictures(): void
     {
         $reader = new SnapshotReaderShowingPictures(
             $this->dayOf([['publication_id' => 'p1', 'text' => 'un texte']]),
             $this->picturesOf([]),
+            new SketchedRecords(new HeldSketches()),
         );
 
         self::assertSame([], $reader->read('2026-01-27')[0]['illustrations']);
@@ -86,7 +104,7 @@ final class SettledDayPicturesTest extends TestCase
     public function test_an_empty_day_asks_for_no_pictures(): void
     {
         $asked = null;
-        $reader = new SnapshotReaderShowingPictures($this->dayOf([]), $this->picturesOf([], $asked));
+        $reader = new SnapshotReaderShowingPictures($this->dayOf([]), $this->picturesOf([], $asked), new SketchedRecords(new HeldSketches()));
 
         self::assertSame([], $reader->read('2026-01-27'));
         self::assertNull($asked, 'a day with no posts should ask the database nothing');
