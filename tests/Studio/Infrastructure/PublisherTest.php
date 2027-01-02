@@ -108,8 +108,10 @@ final class PublisherTest extends TestCase
     public function test_one_video_makes_one_post(): void
     {
         $video = $this->studio->video();
+        self::assertSame($video, $this->studio->renders->latestOf(self::ME)['id'] ?? null);
         $this->ask(video: $video);
 
+        self::assertNull($this->studio->renders->latestOf(self::ME));
         $this->refuses('already-published', fn () => $this->ask(video: $video));
         self::assertSame(1, $this->studio->timesAsked(self::INIT));
     }
@@ -351,6 +353,20 @@ final class PublisherTest extends TestCase
             $in === null ? null : $this->now() + $in,
             'Europe/Paris',
         );
+    }
+
+    public function test_it_forgets_who_has_not_come_back_but_not_who_is_barred(): void
+    {
+        $accounts = $this->studio->accounts;
+        $this->studio->db->update('studio_account', ['barred' => 1], ['did' => self::OTHER]);
+        $this->studio->clock->sleep(90 * 86_400 + 1);
+        $accounts->forgetIdle();
+        self::assertSame('me.example', $accounts->handleOf(self::ME), 'a connected account stays');
+
+        $this->studio->connections->disconnect(self::ME);
+        $accounts->forgetIdle();
+        self::assertSame('', $accounts->handleOf(self::ME));
+        self::assertTrue($accounts->isBarred(self::OTHER));
     }
 
     private function tick(): void

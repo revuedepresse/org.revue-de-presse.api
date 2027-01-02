@@ -75,11 +75,14 @@ final class Renders
         return $row === false ? throw new StudioRefusal('not-found', 404) : $row;
     }
 
-    /** @return array<string, mixed>|null */
+    /** @return array<string, mixed>|null the latest video that no post has taken yet */
     public function latestOf(string $did): ?array
     {
         $row = $this->connection->fetchAssociative(
-            "SELECT * FROM studio_render WHERE did = ? AND state <> 'gone' ORDER BY created_at DESC, id DESC LIMIT 1",
+            "SELECT * FROM studio_render r WHERE did = ? AND state <> 'gone' AND NOT EXISTS (
+                SELECT 1 FROM studio_publication p WHERE p.render_id = r.id
+                AND p.state IN ('scheduled', 'sending', 'processing', 'published', 'uncertain')
+            ) ORDER BY created_at DESC, id DESC LIMIT 1",
             [$did],
         );
 

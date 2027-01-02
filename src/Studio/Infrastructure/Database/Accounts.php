@@ -48,7 +48,6 @@ final class Accounts
             'tiktok_access' => $this->seal($access),
             'tiktok_refresh' => $this->seal($refresh),
             'tiktok_access_ends_at' => $accessEndsAt,
-            'used_at' => $this->now(),
         ], ['did' => $did]);
     }
 
@@ -102,6 +101,18 @@ final class Accounts
                                  WHERE p.did = a.did AND p.state IN ('scheduled', 'sending', 'processing'))",
             [$moment],
         ));
+    }
+
+    /** Erases who has not come back in ninety days; a barred identity stays barred. */
+    public function forgetIdle(): void
+    {
+        $this->connection->executeStatement(
+            'DELETE FROM studio_account WHERE barred = 0 AND tiktok_refresh IS NULL AND used_at < ?
+                AND NOT EXISTS (SELECT 1 FROM studio_session s WHERE s.did = studio_account.did)
+                AND NOT EXISTS (SELECT 1 FROM studio_render r WHERE r.did = studio_account.did)
+                AND NOT EXISTS (SELECT 1 FROM studio_publication p WHERE p.did = studio_account.did)',
+            [$this->now() - 90 * 86_400],
+        );
     }
 
     private function seal(string $plain): string

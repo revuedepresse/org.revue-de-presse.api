@@ -42,6 +42,7 @@ final class TickCommand extends Command
         $this->renders->tidy();
         $this->sessions->forgetEnded();
         $this->publications->forgetOld();
+        $this->accounts->forgetIdle();
 
         return Command::SUCCESS;
     }
