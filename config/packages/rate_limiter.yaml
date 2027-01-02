@@ -24,6 +24,14 @@ framework:
             interval: '10 minutes'
             cache_pool: cache.rate_limiter
             lock_factory: lock.rate_limiter.factory
+        studio:
+            # Every visitor of the studio comes through the site, and a page
+            # waiting for its video asks every few seconds.
+            policy: 'sliding_window'
+            limit: 1200
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+            lock_factory: lock.rate_limiter.factory
         highlights:
             policy: 'sliding_window'
             limit: 300

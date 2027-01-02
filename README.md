@@ -89,3 +89,20 @@ communities, organizations and projects (in lexicographic order):
 - [PHP](https://www.php.net/)
 - [Symfony](https://symfony.com/)
 - [Ubuntu](https://ubuntu.com/)
+
+## The open studio
+
+Anyone can turn their own Bluesky posts about a day's ranked stories into a
+video and post it to their own TikTok account. The page is the site's; the
+rules, the tokens and the queue are here, under `src/Studio`.
+
+`bin/console studio:tick`, run every minute, sends the posts whose hour has
+come, follows those TikTok is processing, and clears what has ended. Without
+it nothing scheduled goes out. The videos are made by the worker of the
+publisher, which takes its work from `/api/studio/jobs`.
+
+| Variable | Names |
+|---|---|
+| `STUDIO_MEDIA_DIR` | A writable directory that outlives a release |
+| `STUDIO_MEDIA_BASE_URL` | The public origin of this API, verified in TikTok's portal |
+| `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | The application people authorise |

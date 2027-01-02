@@ -2,4 +2,5 @@ doctrine_migrations:
     migrations_paths:
         'App\Membership\Infrastructure\Database\Migrations': '%kernel.project_dir%/src/Membership/Infrastructure/Database/Migrations'
         'App\Newsletter\Infrastructure\Database\Migrations': '%kernel.project_dir%/src/Newsletter/Infrastructure/Database/Migrations'
+        'App\Studio\Infrastructure\Database\Migrations': '%kernel.project_dir%/src/Studio/Infrastructure/Database/Migrations'
         'App\NewsReview\Infrastructure\Database\Migrations': '%kernel.project_dir%/src/NewsReview/Infrastructure/Database/Migrations'

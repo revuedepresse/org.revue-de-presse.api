@@ -1,0 +1,149 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Tests\Studio\Infrastructure;
+
+use App\Membership\Domain\Entity\Member;
+use App\Studio\Domain\Posts;
+use App\Studio\Infrastructure\Database\StudioSchema;
+use App\Studio\Infrastructure\Media\Videos;
+use App\Tests\Studio\StudioHarness;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+final class StudioOverHttpTest extends WebTestCase
+{
+    private KernelBrowser $client;
+    private string $bearer;
+    private Connection $db;
+
+    protected function setUp(): void
+    {
+        $this->client = static::createClient();
+        $this->client->disableReboot();
+        /** @var EntityManagerInterface $em */
+        $em = static::getContainer()->get('doctrine')->getManager();
+        $tool = new SchemaTool($em);
+        $tool->dropSchema($em->getMetadataFactory()->getAllMetadata());
+        $tool->createSchema($em->getMetadataFactory()->getAllMetadata());
+        $member = new Member();
+        $member->apiKey = 'secret';
+        $member->setEnabled(true);
+        $member->setUsername('site');
+        $em->persist($member);
+        $em->flush();
+        $this->db = $em->getConnection();
+        foreach (StudioSchema::CREATED as $statement) {
+            $this->db->executeStatement($statement);
+        }
+        static::getContainer()->set(Posts::class, new StudioHarness());
+
+        $this->client->request('POST', '/api/token', server: ['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode(':secret')]);
+        $this->bearer = $this->said()['access_token'];
+    }
+
+    public static function routes(): iterable
+    {
+        foreach ([
+            'GET /account', 'GET /posts', 'POST /renders', 'GET /renders/latest', 'GET /publications',
+            'POST /publications', 'GET /tiktok/creator', 'POST /tiktok/connection', 'DELETE /tiktok/connection',
+        ] as $route) {
+            yield $route => explode(' ', $route);
+        }
+    }
+
+    #[DataProvider('routes')]
+    public function test_nobody_is_answered_without_a_session(string $method, string $path): void
+    {
+        $this->ask($method, $path);
+        self::assertSame(401, $this->client->getResponse()->getStatusCode());
+        self::assertSame(['code' => 'signed-out'], $this->said());
+    }
+
+    public function test_the_site_opens_a_session_and_the_session_names_its_account(): void
+    {
+        $token = $this->open();
+        $this->ask('GET', '/account', session: $token);
+
+        self::assertSame(['did' => StudioHarness::ME, 'handle' => 'me.example', 'tiktok' => false], $this->said());
+
+        $this->ask('DELETE', '/sessions', session: $token);
+        $this->ask('GET', '/account', session: $token);
+        self::assertSame(401, $this->client->getResponse()->getStatusCode());
+    }
+
+    public function test_without_a_bearer_no_session_is_opened(): void
+    {
+        $this->client->request('POST', '/api/studio/sessions', content: '{}');
+        self::assertSame(401, $this->client->getResponse()->getStatusCode());
+    }
+
+    public function test_an_installed_app_opens_no_session(): void
+    {
+        $this->client->request('POST', '/api/device-tokens', server: ['CONTENT_TYPE' => 'application/json'], content: '{"platform":"desktop","appVersion":"22","installId":"probe-0001"}');
+        $this->bearer = $this->said()['token'];
+        $this->ask('POST', '/sessions', ['did' => StudioHarness::ME, 'handle' => 'me.example']);
+
+        self::assertSame(403, $this->client->getResponse()->getStatusCode());
+    }
+
+    public function test_a_video_is_made_handed_back_and_served_in_parts(): void
+    {
+        $token = $this->open();
+        $id = $this->db->transactional(function (): string {
+            $this->db->insert('studio_render', [
+                'id' => '019b0000-0000-7000-8000-000000000001', 'did' => StudioHarness::ME, 'list' => 'fr', 'day' => '2027-01-01',
+                'days' => 1, 'cards' => '[{"text":"é"}]', 'state' => 'queued', 'created_at' => time(),
+            ]);
+
+            return '019b0000-0000-7000-8000-000000000001';
+        });
+
+        $this->ask('POST', '/jobs/claim');
+        self::assertSame(['id' => $id, 'cards' => [['text' => 'é']]], $this->said());
+        $this->ask('POST', '/jobs/claim');
+        self::assertSame(204, $this->client->getResponse()->getStatusCode());
+
+        $film = (string) stream_get_contents(StudioHarness::film());
+        $this->client->request('PUT', "/api/studio/jobs/$id/video", server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $this->bearer, 'CONTENT_TYPE' => 'video/mp4'], content: $film);
+        self::assertSame(204, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+
+        $this->ask('GET', "/renders/$id", session: $token);
+        $video = (string) parse_url((string) $this->said()['video'], PHP_URL_PATH);
+        $this->client->request('GET', $video, server: ['HTTP_RANGE' => 'bytes=4-7']);
+        $served = $this->client->getResponse();
+        self::assertSame(206, $served->getStatusCode());
+        self::assertSame('video/mp4', $served->headers->get('Content-Type'));
+        self::assertSame('ftyp', $this->client->getInternalResponse()->getContent());
+
+        static::getContainer()->get(Videos::class)->drop(basename($video, '.mp4'));
+        $this->client->request('GET', $video);
+        self::assertSame(404, $this->client->getResponse()->getStatusCode());
+    }
+
+    private function open(): string
+    {
+        $this->ask('POST', '/sessions', ['did' => StudioHarness::ME, 'handle' => 'me.example']);
+        self::assertSame(201, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+
+        return $this->said()['token'];
+    }
+
+    private function ask(string $method, string $path, array $body = [], string $session = ''): void
+    {
+        $this->client->request($method, '/api/studio' . $path, server: [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $this->bearer,
+            'HTTP_X_STUDIO_SESSION' => $session,
+            'CONTENT_TYPE' => 'application/json',
+        ], content: (string) json_encode($body));
+    }
+
+    private function said(): array
+    {
+        return json_decode((string) $this->client->getResponse()->getContent(), true) ?? [];
+    }
+}

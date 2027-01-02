@@ -209,6 +209,7 @@ services:
             $tokenMintLimiterFactory:        '@limiter.token_mint'
             $deviceTokenMintLimiterFactory:  '@limiter.device_token_mint'
             $tiktokExchangeLimiterFactory:   '@limiter.tiktok_exchange'
+            $studioLimiterFactory:           '@limiter.studio'
             $highlightsLimiterFactory:       '@limiter.highlights'
             $docsLimiterFactory:             '@limiter.docs'
             $logger: '@logger'
