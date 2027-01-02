@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\TikTok\Infrastructure\Controller;
 
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -12,6 +13,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * Public landing page for TikTok's OAuth `redirect_uri`. Renders the
  * incoming `code` + `state` (and the full callback URL) so the maintainer
  * can paste them into the bootstrap CLI that performs the actual exchange.
+ * A sign-in the studio started is handed to the studio, which finishes it.
  *
  * Mirrors the NestJS adapter's `TikTokOAuthController::callback`. All
  * rendered values are HTML-escaped, the page sets `Cache-Control: no-store`,
@@ -19,6 +21,9 @@ use Symfony\Component\Routing\Attribute\Route;
  */
 final class TikTokOAuthCallbackController
 {
+    private const STUDIO_STATE = 'studio.';
+    private const STUDIO = 'https://revue-de-presse.org/api/studio/tiktok/callback';
+
     #[Route('/api/tiktok/oauth/callback', name: 'app_tiktok_oauth_callback', methods: ['GET'])]
     public function __invoke(Request $request): Response
     {
@@ -26,6 +31,10 @@ final class TikTokOAuthCallbackController
         $state            = $this->stringOrNull($request->query->get('state'));
         $error            = $this->stringOrNull($request->query->get('error'));
         $errorDescription = $this->stringOrNull($request->query->get('error_description'));
+
+        if ($state !== null && str_starts_with($state, self::STUDIO_STATE)) {
+            return $this->handToStudio(['code' => $code, 'state' => $state, 'error' => $error]);
+        }
 
         if ($error !== null) {
             $detail = $errorDescription !== null
@@ -47,6 +56,17 @@ final class TikTokOAuthCallbackController
         return new Response($html, Response::HTTP_OK, [
             'Content-Type'  => 'text/html; charset=utf-8',
             'Cache-Control' => 'no-store',
+        ]);
+    }
+
+    /**
+     * @param array<string, string|null> $said
+     */
+    private function handToStudio(array $said): RedirectResponse
+    {
+        return new RedirectResponse(self::STUDIO . '?' . http_build_query($said), Response::HTTP_SEE_OTHER, [
+            'Cache-Control'   => 'no-store',
+            'Referrer-Policy' => 'no-referrer',
         ]);
     }
 
