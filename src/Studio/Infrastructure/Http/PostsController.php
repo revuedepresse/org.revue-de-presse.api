@@ -21,7 +21,7 @@ final class PostsController
     #[Route('/api/studio/posts', name: 'app_studio_posts', methods: ['GET'])]
     public function __invoke(Request $request): Response
     {
-        $did = $this->caller->did($request);
+        $did = $this->caller->didReadingPosts($request);
         $offered = $this->selection->offered(
             $did,
             $request->query->get('day'),

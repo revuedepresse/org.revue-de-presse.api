@@ -129,6 +129,26 @@ final class MatcherTest extends TestCase
         self::assertSame(['2025-03-05', '2025-03-04'], Period::of('2025-03-05', '7', new \DateTimeImmutable('2027-01-02 UTC'))->days);
     }
 
+    public static function addresses(): iterable
+    {
+        yield 'a handle and a bare address' => ['Bravo @ami.bsky.social, voir lemonde.fr/article !', 'Bravo @ami, voir !'];
+        yield 'an address alone' => ['Lu sur www.mediapart.fr ce matin', 'Lu sur ce matin'];
+        yield 'words that only look like one' => ['C’est fini.Une page… 1.5 et/ou 2.0, J.-C. et U.S.A.', 'C’est fini.Une page… 1.5 et/ou 2.0, J.-C. et U.S.A.'];
+    }
+
+    #[DataProvider('addresses')]
+    public function test_no_address_is_left_on_a_card(string $written, string $shown): void
+    {
+        self::assertSame($shown, self::post(['text' => $written])->text);
+    }
+
+    public function test_a_name_that_is_an_address_gives_way_to_the_handle(): void
+    {
+        $named = static fn (string $name): string => self::post([], view: ['author' => ['did' => self::ME, 'handle' => 'me.example', 'displayName' => $name]])->name;
+
+        self::assertSame(['Camille', 'me.example'], [$named('Camille camille.fr'), $named('camille.fr')]);
+    }
+
     private static function link(string $uri, int $start, int $end): array
     {
         return ['index' => ['byteStart' => $start, 'byteEnd' => $end], 'features' => [['uri' => $uri]]];

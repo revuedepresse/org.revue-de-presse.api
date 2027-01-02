@@ -44,6 +44,9 @@ final class RateLimitSubscriber implements EventSubscriberInterface
         }
 
         $key = ClientAddressKey::of($request);
+        if ($factory === $this->studioLimiterFactory) {
+            $key .= hash('sha256', (string) $request->headers->get('X-Studio-Session', ''));
+        }
 
         try {
             $limit = $factory->create($key)->consume(1);

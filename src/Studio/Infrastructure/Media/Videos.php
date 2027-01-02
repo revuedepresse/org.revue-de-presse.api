@@ -14,13 +14,22 @@ use App\Studio\Domain\StudioRefusal;
 final class Videos
 {
     private const MOST_BYTES = 200 * 1024 * 1024;
+    private const SPARE_BYTES = 5 * 1024 * 1024 * 1024;
 
     public function __construct(private readonly string $directory, private readonly string $publicBaseUrl)
     {
     }
 
+    /** Whether the disk, which other things share, can take another video. */
+    public function hasRoom(): bool
+    {
+        $free = is_dir($this->directory) ? @disk_free_space($this->directory) : false;
+
+        return $free === false || $free > self::SPARE_BYTES;
+    }
+
     /** @param resource $stream */
-    public function keep($stream): string
+    public function keep($stream, ?int $bytes = null): string
     {
         if (!is_dir($this->directory) && !@mkdir($this->directory, 0o750, true) && !is_dir($this->directory)) {
             throw new \RuntimeException('the directory of the studio videos cannot be made');
@@ -32,14 +41,16 @@ final class Videos
             throw new \RuntimeException('a studio video cannot be written');
         }
         $size = stream_copy_to_stream($stream, $file, self::MOST_BYTES + 1);
-        fclose($file);
+        $isWhole = fclose($file) && ($bytes === null || $size === $bytes);
 
         $head = (string) file_get_contents($partial, false, null, 4, 4);
-        if ($size === false || $size > self::MOST_BYTES || $head !== 'ftyp') {
+        if ($size === false || $size > self::MOST_BYTES || !$isWhole || $head !== 'ftyp') {
             @unlink($partial);
             throw new StudioRefusal('bad-video');
         }
-        rename($partial, $this->path($token));
+        if (!rename($partial, $this->path($token))) {
+            throw new \RuntimeException('a studio video cannot be kept');
+        }
 
         return $token;
     }
@@ -58,8 +69,9 @@ final class Videos
         return rtrim($this->publicBaseUrl, '/') . '/api/studio/media/' . $token . '.mp4';
     }
 
-    public function drop(string $token): void
+    /** Whether nothing is left of it. */
+    public function drop(string $token): bool
     {
-        @unlink($this->path($token));
+        return @unlink($this->path($token)) || !file_exists($this->path($token));
     }
 }

@@ -18,6 +18,7 @@ final class Renders
     public const KEPT_SECONDS = 86_400;
     private const A_DAY = 5;
     private const MOST_WAITING = 20;
+    private const MOST_KEPT = 500;
     private const ABANDONED_SECONDS = 900;
     private const MOST_ATTEMPTS = 2;
 
@@ -39,7 +40,8 @@ final class Renders
         if ((int) $this->connection->fetchOne('SELECT COUNT(*) FROM studio_render WHERE did = ? AND created_at >= ?', [$did, $midnight]) >= self::A_DAY) {
             throw new StudioRefusal('daily-limit', 429);
         }
-        if ((int) $this->connection->fetchOne($waiting) >= self::MOST_WAITING) {
+        $kept = (int) $this->connection->fetchOne("SELECT COUNT(*) FROM studio_render WHERE state = 'ready'");
+        if ($kept >= self::MOST_KEPT || !$this->videos->hasRoom() || (int) $this->connection->fetchOne($waiting) >= self::MOST_WAITING) {
             throw new StudioRefusal('busy', 503);
         }
     }
@@ -128,12 +130,12 @@ final class Renders
     }
 
     /** @param resource $stream */
-    public function deliver(string $id, $stream): void
+    public function deliver(string $id, $stream, ?int $bytes = null): void
     {
         if ($this->connection->fetchOne("SELECT 1 FROM studio_render WHERE id = ? AND state = 'rendering'", [$id]) === false) {
             throw new StudioRefusal('not-found', 404);
         }
-        $token = $this->videos->keep($stream);
+        $token = $this->videos->keep($stream, $bytes);
         $kept = $this->connection->executeStatement(
             "UPDATE studio_render SET state = 'ready', video_token = ?, ends_at = ? WHERE id = ? AND state = 'rendering'",
             [$token, $this->now() + self::KEPT_SECONDS, $id],
@@ -146,7 +148,7 @@ final class Renders
 
     public function fail(string $id): void
     {
-        $this->connection->executeStatement("UPDATE studio_render SET state = 'failed' WHERE id = ? AND state = 'rendering'", [$id]);
+        $this->connection->executeStatement("UPDATE studio_render SET state = 'failed', cards = '[]' WHERE id = ? AND state = 'rendering'", [$id]);
     }
 
     /** Whether a video can still be shown, and for how long it has to be. */
@@ -177,7 +179,7 @@ final class Renders
 
     public function dropAllOf(string $did): void
     {
-        $this->connection->executeStatement("UPDATE studio_render SET state = 'failed' WHERE did = ? AND state IN ('queued', 'rendering')", [$did]);
+        $this->connection->executeStatement("UPDATE studio_render SET state = 'failed', cards = '[]' WHERE did = ? AND state IN ('queued', 'rendering')", [$did]);
         $this->connection->executeStatement("UPDATE studio_render SET ends_at = ? WHERE did = ? AND state = 'ready'", [$this->now(), $did]);
         $this->tidy();
     }
@@ -189,7 +191,9 @@ final class Renders
             [$this->now()],
         );
         foreach ($ended as $render) {
-            $this->videos->drop((string) $render['video_token']);
+            if (!$this->videos->drop((string) $render['video_token'])) {
+                continue;
+            }
             $this->connection->update('studio_render', ['state' => 'gone', 'video_token' => null, 'cards' => '[]'], ['id' => $render['id']]);
         }
         $this->connection->executeStatement(
@@ -202,8 +206,8 @@ final class Renders
     {
         $before = $this->now() - self::ABANDONED_SECONDS;
         $this->connection->executeStatement(
-            "UPDATE studio_render SET state = CASE WHEN attempts >= ? THEN 'failed' ELSE 'queued' END WHERE state = 'rendering' AND claimed_at < ?",
-            [self::MOST_ATTEMPTS, $before],
+            "UPDATE studio_render SET cards = CASE WHEN attempts >= ? THEN '[]' ELSE cards END, state = CASE WHEN attempts >= ? THEN 'failed' ELSE 'queued' END WHERE state = 'rendering' AND claimed_at < ?",
+            [self::MOST_ATTEMPTS, self::MOST_ATTEMPTS, $before],
         );
     }
 

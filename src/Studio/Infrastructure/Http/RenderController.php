@@ -28,7 +28,7 @@ final class RenderController
     #[Route('/api/studio/renders', name: 'app_studio_render_ask', methods: ['POST'])]
     public function ask(Request $request): Response
     {
-        $did = $this->caller->did($request);
+        $did = $this->caller->didReadingPosts($request);
         $body = StudioCaller::bodyOf($request);
         $this->renders->assertRoomFor($did);
 

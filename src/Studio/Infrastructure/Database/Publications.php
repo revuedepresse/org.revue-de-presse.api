@@ -29,7 +29,7 @@ final class Publications
     {
     }
 
-    public function add(string $did, string $renderId, Choices $choices, ?int $at, string $zone): string
+    public function add(string $did, string $renderId, string $openId, Choices $choices, ?int $at, string $zone): string
     {
         if ($at !== null) {
             $this->assertInReach($at);
@@ -45,6 +45,7 @@ final class Publications
                 'id' => $id,
                 'did' => $did,
                 'render_id' => $renderId,
+                'tiktok_open_id' => $openId,
                 'choices' => json_encode($choices->toArray(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
                 'zone' => $zone,
                 'immediate' => $at === null ? 1 : 0,
@@ -100,6 +101,14 @@ final class Publications
     public function cancelAllOf(string $did): void
     {
         $this->connection->executeStatement("UPDATE studio_publication SET state = 'cancelled' WHERE did = ? AND state = 'scheduled'", [$did]);
+    }
+
+    public function cancelThoseForAnotherThan(string $did, string $openId): void
+    {
+        $this->connection->executeStatement(
+            "UPDATE studio_publication SET state = 'cancelled' WHERE did = ? AND state = 'scheduled' AND tiktok_open_id <> ?",
+            [$did, $openId],
+        );
     }
 
     /** Takes a post to send it. Only one caller is ever told yes. */

@@ -25,10 +25,17 @@ framework:
             cache_pool: cache.rate_limiter
             lock_factory: lock.rate_limiter.factory
         studio:
-            # Every visitor of the studio comes through the site, and a page
-            # waiting for its video asks every few seconds.
+            # Counted for each session: every visitor comes through the site,
+            # and a page waiting for its video asks every few seconds.
             policy: 'sliding_window'
-            limit: 1200
+            limit: 300
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+            lock_factory: lock.rate_limiter.factory
+        studio_readings:
+            # Counted for each account: one reading asks Bluesky up to twenty times.
+            policy: 'sliding_window'
+            limit: 20
             interval: '1 minute'
             cache_pool: cache.rate_limiter
             lock_factory: lock.rate_limiter.factory

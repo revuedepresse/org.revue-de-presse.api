@@ -18,7 +18,8 @@ CREATE TABLE studio_account (
     tiktok_open_id TEXT,
     tiktok_access TEXT,
     tiktok_refresh TEXT,
-    tiktok_access_ends_at BIGINT
+    tiktok_access_ends_at BIGINT,
+    tiktok_connected_at BIGINT
 )
 SQL,
         'CREATE INDEX studio_account_open_id ON studio_account (tiktok_open_id)',
@@ -52,6 +53,7 @@ CREATE TABLE studio_publication (
     id TEXT PRIMARY KEY,
     did TEXT NOT NULL REFERENCES studio_account (did),
     render_id TEXT NOT NULL,
+    tiktok_open_id TEXT NOT NULL,
     choices TEXT NOT NULL,
     zone TEXT NOT NULL,
     immediate INTEGER NOT NULL,

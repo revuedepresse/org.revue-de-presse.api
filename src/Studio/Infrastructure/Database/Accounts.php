@@ -51,6 +51,32 @@ final class Accounts
         ], ['did' => $did]);
     }
 
+    public function noteConnected(string $did): void
+    {
+        $this->connection->update('studio_account', ['tiktok_connected_at' => $this->now()], ['did' => $did]);
+    }
+
+    public function bar(string $did): void
+    {
+        $this->connection->executeStatement(
+            'INSERT INTO studio_account (did, handle, used_at, barred) VALUES (:did, :did, :now, 1) ON CONFLICT (did) DO UPDATE SET barred = 1',
+            ['did' => $did, 'now' => $this->now()],
+        );
+    }
+
+    public function readmit(string $did): void
+    {
+        $this->connection->update('studio_account', ['barred' => 0], ['did' => $did]);
+    }
+
+    /** The account now under this handle, or under this very identifier. */
+    public function named(string $name): ?string
+    {
+        $did = $this->connection->fetchOne('SELECT did FROM studio_account WHERE did = :name OR handle = :name ORDER BY used_at DESC', ['name' => $name]);
+
+        return $did === false ? null : (string) $did;
+    }
+
     public function dropTokens(string $did): void
     {
         $this->connection->update('studio_account', [
@@ -58,6 +84,7 @@ final class Accounts
             'tiktok_access' => null,
             'tiktok_refresh' => null,
             'tiktok_access_ends_at' => null,
+            'tiktok_connected_at' => null,
         ], ['did' => $did]);
     }
 
@@ -82,12 +109,12 @@ final class Accounts
         ];
     }
 
-    /** @return list<string> */
-    public function heldBy(string $openId): array
+    /** @return list<string> who had this TikTok account connected at that moment */
+    public function heldBy(string $openId, int $at): array
     {
         return array_map(strval(...), $this->connection->fetchFirstColumn(
-            'SELECT did FROM studio_account WHERE tiktok_open_id = ?',
-            [$openId],
+            'SELECT did FROM studio_account WHERE tiktok_open_id = ? AND (tiktok_connected_at IS NULL OR tiktok_connected_at <= ?)',
+            [$openId, $at],
         ));
     }
 

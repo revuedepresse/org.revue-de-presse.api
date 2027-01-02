@@ -11,6 +11,11 @@ use App\Tests\Studio\StudioHarness;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use App\Studio\Domain\StudioRefusal;
+use App\Studio\Infrastructure\Http\StudioCaller;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -123,6 +128,28 @@ final class StudioOverHttpTest extends WebTestCase
         static::getContainer()->get(Videos::class)->drop(basename($video, '.mp4'));
         $this->client->request('GET', $video);
         self::assertSame(404, $this->client->getResponse()->getStatusCode());
+    }
+
+    public function test_one_person_reading_too_much_leaves_the_others_alone(): void
+    {
+        $studio = new StudioHarness();
+        $readings = new RateLimiterFactory(['id' => 'readings', 'policy' => 'sliding_window', 'limit' => 2, 'interval' => '1 minute'], new InMemoryStorage());
+        $caller = new StudioCaller($studio->sessions, $studio->accounts, $readings);
+        $of = static function (string $did) use ($studio): Request {
+            $request = new Request();
+            $request->headers->set(StudioCaller::HEADER, $studio->sessions->open($did, 'x.example'));
+
+            return $request;
+        };
+        $caller->didReadingPosts($of(StudioHarness::ME));
+        $caller->didReadingPosts($of(StudioHarness::ME));
+        try {
+            $caller->didReadingPosts($of(StudioHarness::ME));
+            self::fail('a third reading was allowed');
+        } catch (StudioRefusal $refusal) {
+            self::assertSame(['busy', 429], [$refusal->reason, $refusal->status]);
+        }
+        self::assertSame(StudioHarness::OTHER, $caller->didReadingPosts($of(StudioHarness::OTHER)));
     }
 
     private function open(): string

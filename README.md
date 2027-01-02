@@ -101,6 +101,10 @@ come, follows those TikTok is processing, and clears what has ended. Without
 it nothing scheduled goes out. The videos are made by the worker of the
 publisher, which takes its work from `/api/studio/jobs`.
 
+`bin/console studio:bar <did or handle>` closes the studio to an account,
+cancels its scheduled posts and disconnects its TikTok account; `--lift` opens
+it again.
+
 | Variable | Names |
 |---|---|
 | `STUDIO_MEDIA_DIR` | A writable directory that outlives a release |

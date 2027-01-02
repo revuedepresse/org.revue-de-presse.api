@@ -5,9 +5,11 @@ namespace App\Tests\Studio\Infrastructure;
 
 use App\Studio\Domain\Choices;
 use App\Studio\Domain\StudioRefusal;
+use App\Studio\Infrastructure\Console\BarCommand;
 use App\Tests\Studio\StudioHarness;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 final class PublisherTest extends TestCase
@@ -132,7 +134,7 @@ final class PublisherTest extends TestCase
         $this->studio->connect(self::OTHER);
         $video = $this->studio->video();
 
-        $this->refuses('not-found', fn () => $this->studio->publisher->ask(self::OTHER, $video, Choices::from(self::AGREED), null, 'UTC'));
+        $this->refuses('not-found', fn () => $this->studio->publisher->ask(self::OTHER, $video, StudioHarness::tiktokOf(self::OTHER), Choices::from(self::AGREED), null, 'UTC'));
     }
 
     public function test_an_hour_is_from_a_quarter_of_an_hour_to_thirty_days_ahead(): void
@@ -146,7 +148,7 @@ final class PublisherTest extends TestCase
     public function test_ten_posts_wait_at_most(): void
     {
         for ($i = 0; $i < 10; $i++) {
-            $this->studio->publications->add(self::ME, "render-$i", Choices::from(self::AGREED), $this->now() + 3_600, 'UTC');
+            $this->studio->publications->add(self::ME, "render-$i", StudioHarness::tiktokOf(self::ME), Choices::from(self::AGREED), $this->now() + 3_600, 'UTC');
         }
 
         $this->refuses('too-many-scheduled', fn () => $this->ask(in: 3_600));
@@ -287,7 +289,8 @@ final class PublisherTest extends TestCase
     {
         $this->studio->connect(seconds: 60);
 
-        $given = [$this->studio->connections->accessFor(self::ME), $this->studio->connections->accessFor(self::ME)];
+        $access = fn (): string => $this->studio->connections->with(self::ME, static fn (string $access): string => $access);
+        $given = [$access(), $access()];
 
         self::assertSame(['access-2', 'access-2'], $given);
         self::assertSame(1, $this->studio->timesAsked('oauth/token'));
@@ -323,7 +326,7 @@ final class PublisherTest extends TestCase
     public function test_a_permission_withdrawn_at_tiktok_leaves_nothing_either(): void
     {
         $id = $this->ask(in: 3_600);
-        $this->studio->connections->withdrawn('open-' . self::ME);
+        $this->studio->connections->withdrawn(StudioHarness::tiktokOf(self::ME), $this->now());
 
         $this->assertNothingLeft($id);
     }
@@ -335,6 +338,126 @@ final class PublisherTest extends TestCase
         self::assertSame([], $this->studio->accounts->idleSince($this->now() + 1));
         $this->studio->publications->cancelAllOf(self::ME);
         self::assertSame([self::ME], $this->studio->accounts->idleSince($this->now() + 1));
+    }
+
+    public function test_it_never_goes_out_on_another_tiktok_account(): void
+    {
+        $id = $this->ask(in: 3_600);
+        $this->studio->accounts->dropTokens(self::ME);
+        $this->studio->connections->connect(self::ME, 'code', 'verifier', 'https://x');
+        self::assertSame('cancelled', $this->studio->stateOf($id));
+
+        $this->refuses('account-changed', $this->ask(...));
+        $this->studio->publications->add(self::ME, $this->studio->video(), StudioHarness::tiktokOf(self::ME), Choices::from(self::AGREED), $this->now() + 3_600, 'UTC');
+        $this->studio->clock->sleep(3_600);
+        $this->tick();
+        self::assertSame(0, $this->studio->timesAsked(self::INIT));
+    }
+
+    public function test_connecting_the_same_account_again_keeps_what_waits(): void
+    {
+        $id = $this->ask(in: 3_600);
+        $this->studio->answers['oauth/token'] = StudioHarness::json([
+            'open_id' => StudioHarness::tiktokOf(self::ME), 'access_token' => 'a', 'refresh_token' => 'r', 'expires_in' => 86_400, 'scope' => 'user.info.basic,video.publish',
+        ]);
+        $this->studio->connections->connect(self::ME, 'code', 'verifier', 'https://x');
+
+        self::assertSame('scheduled', $this->studio->stateOf($id));
+    }
+
+    public static function faults(): iterable
+    {
+        yield 'our secret is wrong' => ['invalid_client', false];
+        yield 'TikTok is down' => ['temporarily_unavailable', false];
+        yield 'the person withdrew' => ['invalid_grant', true];
+    }
+
+    #[DataProvider('faults')]
+    public function test_only_a_dead_permission_ends_a_connection(string $error, bool $ends): void
+    {
+        $this->studio->connect(seconds: 60);
+        $this->studio->answers['oauth/token'] = StudioHarness::json(['error' => $error], 400);
+
+        $this->refuses($ends ? 'tiktok-disconnected' : 'tiktok-unavailable', $this->ask(...));
+        self::assertSame($ends, $this->studio->accounts->tokensOf(self::ME) === null);
+    }
+
+    public function test_a_token_turned_down_early_is_renewed_then_given_up(): void
+    {
+        $refused = true;
+        $this->studio->answers[self::CREATOR] = function () use (&$refused): MockResponse {
+            if (!$refused) {
+                return StudioHarness::json(['data' => StudioHarness::creator(), 'error' => ['code' => 'ok']]);
+            }
+            $refused = false;
+
+            return StudioHarness::json(['error' => ['code' => 'access_token_invalid']], 401);
+        };
+        self::assertSame('scheduled', $this->studio->stateOf($this->ask(in: 3_600)));
+        self::assertSame(1, $this->studio->timesAsked('oauth/token'));
+
+        $this->studio->answers[self::CREATOR] = static fn (): MockResponse => StudioHarness::json(['error' => ['code' => 'access_token_invalid']], 401);
+        $this->refuses('tiktok-disconnected', $this->ask(...));
+        self::assertNull($this->studio->accounts->tokensOf(self::ME));
+    }
+
+    public function test_news_of_an_earlier_withdrawal_leaves_a_new_connection_alone(): void
+    {
+        $this->studio->clock->sleep(60);
+        $this->studio->connections->connect(self::ME, 'code', 'verifier', 'https://x');
+        $this->studio->connections->withdrawn('open-1', $this->now() - 1);
+        self::assertNotNull($this->studio->accounts->tokensOf(self::ME));
+
+        $this->studio->connections->withdrawn('open-1', $this->now());
+        self::assertNull($this->studio->accounts->tokensOf(self::ME));
+    }
+
+    public function test_disconnecting_says_whether_tiktok_confirmed(): void
+    {
+        $this->studio->answers['oauth/revoke'] = static fn (): MockResponse => StudioHarness::json(['error' => 'invalid_client'], 400);
+        self::assertFalse($this->studio->connections->disconnect(self::ME));
+        self::assertNull($this->studio->accounts->tokensOf(self::ME));
+
+        unset($this->studio->answers['oauth/revoke']);
+        $this->studio->connect();
+        self::assertTrue($this->studio->connections->disconnect(self::ME));
+    }
+
+    public function test_nothing_goes_out_for_somebody_barred(): void
+    {
+        $id = $this->ask(in: 3_600);
+        $this->studio->accounts->bar(self::ME);
+        $this->studio->clock->sleep(3_600);
+        $this->tick();
+        self::assertSame(['refused', 'barred'], [$this->studio->stateOf($id), $this->studio->reasonOf($id)]);
+
+        $this->studio->accounts->readmit(self::ME);
+        $waiting = $this->ask(in: 3_600);
+        $command = new CommandTester(new BarCommand($this->studio->accounts, $this->studio->connections));
+        self::assertSame(1, $command->execute(['account' => 'nobody.example']));
+        self::assertSame(0, $command->execute(['account' => '@me.example']));
+        $this->assertNothingLeft($waiting);
+        self::assertTrue($this->studio->accounts->isBarred(self::ME));
+        $command->execute(['account' => self::ME, '--lift' => true]);
+        self::assertFalse($this->studio->accounts->isBarred(self::ME));
+    }
+
+    public function test_a_call_tiktok_turned_away_leaves_the_video_free(): void
+    {
+        $busy = static fn (): MockResponse => StudioHarness::json(['error' => ['code' => 'rate_limit_exceeded']], 429);
+        $this->studio->answers[self::INIT] = $busy;
+        $now = $this->ask();
+        self::assertSame(['refused', 'tiktok-busy'], [$this->studio->stateOf($now), $this->studio->reasonOf($now)]);
+
+        unset($this->studio->answers[self::INIT]);
+        $later = $this->ask(in: 3_600);
+        $this->studio->answers[self::INIT] = $busy;
+        $this->studio->clock->sleep(3_600);
+        $this->tick();
+        self::assertSame('scheduled', $this->studio->stateOf($later));
+        unset($this->studio->answers[self::INIT]);
+        $this->tick();
+        self::assertSame('published', $this->studio->stateOf($later));
     }
 
     private function assertNothingLeft(string $id): void
@@ -349,6 +472,7 @@ final class PublisherTest extends TestCase
         return $this->studio->publisher->ask(
             self::ME,
             $video ?? $this->studio->video(),
+            StudioHarness::tiktokOf(self::ME),
             Choices::from($choices),
             $in === null ? null : $this->now() + $in,
             'Europe/Paris',

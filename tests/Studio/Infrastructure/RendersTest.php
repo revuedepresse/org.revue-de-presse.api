@@ -179,6 +179,21 @@ final class RendersTest extends TestCase
         return $this->studio->selection->cards(self::ME, '2027-01-01', 1, PublisherList::FrenchMedia, $uris, false);
     }
 
+    public function test_a_video_cut_short_is_not_kept(): void
+    {
+        $this->refuses('bad-video', fn () => $this->studio->videos->keep(StudioHarness::film(), 5_000));
+        self::assertSame([], glob($this->studio->directory . '/*'));
+    }
+
+    public function test_the_words_of_a_video_that_failed_are_not_kept(): void
+    {
+        $id = $this->studio->renders->ask(self::ME, 'fr', '2027-01-01', 1, [['text' => 'My words']]);
+        $this->studio->renders->claim();
+        $this->studio->renders->fail($id);
+
+        self::assertSame('[]', $this->studio->renders->of(self::ME, $id)['cards']);
+    }
+
     private function refuses(string $reason, \Closure $asked): void
     {
         try {

@@ -40,16 +40,17 @@ final class TikTokController
     #[Route('/api/studio/tiktok/connection', name: 'app_studio_tiktok_disconnect', methods: ['DELETE'])]
     public function disconnect(Request $request): Response
     {
-        $this->connections->disconnect($this->caller->did($request));
-
-        return new Response('', Response::HTTP_NO_CONTENT);
+        return new JsonResponse(['confirmed' => $this->connections->disconnect($this->caller->did($request))], headers: ['Cache-Control' => 'no-store']);
     }
 
     #[Route('/api/studio/tiktok/creator', name: 'app_studio_tiktok_creator', methods: ['GET'])]
     public function creator(Request $request): Response
     {
-        $access = $this->connections->accessFor($this->caller->did($request));
+        $creator = $this->connections->with(
+            $this->caller->did($request),
+            fn (string $access, string $openId): array => ['account' => $openId, ...$this->tiktok->creator($access)],
+        );
 
-        return new JsonResponse($this->tiktok->creator($access), headers: ['Cache-Control' => 'no-store']);
+        return new JsonResponse($creator, headers: ['Cache-Control' => 'no-store']);
     }
 }

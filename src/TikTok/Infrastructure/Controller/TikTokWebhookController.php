@@ -61,7 +61,7 @@ final class TikTokWebhookController
         ));
 
         if ($envelope->event === 'authorization.removed' && $envelope->user_openid !== null) {
-            $this->connections->withdrawn($envelope->user_openid);
+            $this->connections->withdrawn($envelope->user_openid, $envelope->create_time);
         }
 
         return new JsonResponse(['ok' => true], Response::HTTP_OK, ['Cache-Control' => 'no-store']);

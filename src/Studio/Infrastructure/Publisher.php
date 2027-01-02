@@ -5,6 +5,7 @@ namespace App\Studio\Infrastructure;
 
 use App\Studio\Domain\Choices;
 use App\Studio\Domain\StudioRefusal;
+use App\Studio\Infrastructure\Database\Accounts;
 use App\Studio\Infrastructure\Database\Publications;
 use App\Studio\Infrastructure\Database\Renders;
 use App\Studio\Infrastructure\Media\Videos;
@@ -18,6 +19,7 @@ final class Publisher
     private const SPARE_SECONDS = 3 * 3_600;
 
     public function __construct(
+        private readonly Accounts $accounts,
         private readonly Publications $publications,
         private readonly Renders $renders,
         private readonly Videos $videos,
@@ -29,16 +31,19 @@ final class Publisher
     ) {
     }
 
-    /** @return string the id of the post, sent already unless it has an hour */
-    public function ask(string $did, string $renderId, Choices $choices, ?int $at, string $zone): string
+    /**
+     * @param string $openId the TikTok account the person was shown
+     * @return string the id of the post, sent already unless it has an hour
+     */
+    public function ask(string $did, string $renderId, string $openId, Choices $choices, ?int $at, string $zone): string
     {
         $render = $this->renders->of($did, $renderId);
         if ($render['state'] !== 'ready' || (int) $render['ends_at'] <= $this->clock->now()->getTimestamp()) {
             throw new StudioRefusal('video-expired', 410);
         }
-        $choices->assertHoldFor($this->tiktok->creator($this->connections->accessFor($did)));
+        $choices->assertHoldFor($this->connections->with($did, $this->tiktok->creator(...), $openId));
 
-        $id = $this->publications->add($did, $renderId, $choices, $at, $zone);
+        $id = $this->publications->add($did, $renderId, $openId, $choices, $at, $zone);
         $this->renders->keepUntil($renderId, ($at ?? $this->clock->now()->getTimestamp()) + self::SPARE_SECONDS);
         if ($at === null) {
             $this->send($this->publications->of($did, $id));
@@ -66,6 +71,9 @@ final class Publisher
         $did = (string) $publication['did'];
 
         try {
+            if ($this->accounts->isBarred($did)) {
+                throw new StudioRefusal('barred', 403);
+            }
             $choices = Choices::from(json_decode((string) $publication['choices'], true, 8, JSON_THROW_ON_ERROR));
             $render = $this->renders->of($did, (string) $publication['render_id']);
             if ($render['state'] !== 'ready') {
@@ -74,8 +82,12 @@ final class Publisher
             if (!$this->selection->stillHolds($did, json_decode((string) $render['cards'], true, 32, JSON_THROW_ON_ERROR))) {
                 throw new StudioRefusal('post-changed', 409);
             }
-            $access = $this->connections->accessFor($did);
-            $choices->assertHoldFor($this->tiktok->creator($access));
+            [$access, $creator] = $this->connections->with(
+                $did,
+                fn (string $access): array => [$access, $this->tiktok->creator($access)],
+                (string) $publication['tiktok_open_id'],
+            );
+            $choices->assertHoldFor($creator);
         } catch (StudioRefusal $refusal) {
             // Out of reach for a moment: the next round asks again, until the hour is missed.
             if (!$refusal->isPassing() || (int) $publication['immediate'] === 1) {
@@ -93,6 +105,12 @@ final class Publisher
             $this->publications->accepted($id, $this->tiktok->post($access, $choices->asPostInfo(), $this->videos->url((string) $render['video_token'])));
         } catch (StudioRefusal $refusal) {
             $this->logger->warning('studio post not accepted', ['publication' => $id, 'reason' => $refusal->reason]);
+            if ($refusal->reason === 'tiktok-busy') {
+                // Turned away, so not taken: it may be asked again.
+                $this->publications->settle($id, 'sending', (int) $publication['immediate'] === 1 ? 'refused' : 'scheduled', $refusal->reason);
+
+                return;
+            }
             $this->publications->settle($id, 'sending', $refusal->isPassing() ? 'uncertain' : 'refused', $refusal->reason);
         }
     }
@@ -102,7 +120,11 @@ final class Publisher
     {
         $did = (string) $publication['did'];
         try {
-            $said = $this->tiktok->status($this->connections->accessFor($did), (string) $publication['publish_id']);
+            $said = $this->connections->with(
+                $did,
+                fn (string $access): array => $this->tiktok->status($access, (string) $publication['publish_id']),
+                (string) $publication['tiktok_open_id'],
+            );
         } catch (StudioRefusal $refusal) {
             if (!$refusal->isPassing()) {
                 $this->publications->settle((string) $publication['id'], 'processing', 'uncertain', $refusal->reason);

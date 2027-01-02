@@ -33,22 +33,87 @@ final class Connections
         if (array_diff(TikTok::SCOPES, $tokens['scopes']) !== []) {
             throw new StudioRefusal('permission-missing', 409);
         }
-        $held = $this->accounts->tokensOf($did);
-        if ($held !== null && $held['openId'] !== $tokens['openId']) {
-            $this->publications->cancelAllOf($did);
-        }
-        $this->keep($did, $tokens);
+        $this->alone($did, function () use ($did, $tokens): void {
+            $this->publications->cancelThoseForAnotherThan($did, $tokens['openId']);
+            $this->keep($did, $tokens);
+            $this->accounts->noteConnected($did);
+        });
     }
 
-    /** A usable access token; refreshed once however many ask at the same time. */
-    public function accessFor(string $did): string
+    /**
+     * Asks TikTok something with a usable token, and once more with a new one
+     * when TikTok no longer takes the one held.
+     *
+     * @template T
+     * @param \Closure(string $access, string $openId): T $ask
+     * @param string|null $openId the TikTok account it has to be, when that was agreed
+     * @return T
+     */
+    public function with(string $did, \Closure $ask, ?string $openId = null): mixed
     {
-        $lock = $this->locks->createLock('studio-tiktok-' . $did, 60);
-        $lock->acquire(true);
+        $held = $this->held($did, $openId);
         try {
+            return $ask($held['access'], $held['openId']);
+        } catch (StudioRefusal $refusal) {
+            if ($refusal->reason !== 'tiktok-disconnected') {
+                throw $refusal;
+            }
+        }
+
+        $renewed = $this->held($did, $openId, $held['access']);
+        try {
+            return $ask($renewed['access'], $renewed['openId']);
+        } catch (StudioRefusal $refusal) {
+            if ($refusal->reason === 'tiktok-disconnected') {
+                $this->alone($did, function () use ($did, $renewed): void {
+                    if (($this->accounts->tokensOf($did)['access'] ?? null) === $renewed['access']) {
+                        $this->accounts->dropTokens($did);
+                    }
+                });
+            }
+            throw $refusal;
+        }
+    }
+
+    /** @return bool whether TikTok confirmed the withdrawal; nothing stays here either way */
+    public function disconnect(string $did): bool
+    {
+        $this->publications->cancelAllOf($did);
+        try {
+            $this->tiktok->revoke($this->held($did)['access']);
+            $isConfirmed = true;
+        } catch (StudioRefusal $refusal) {
+            $isConfirmed = $refusal->reason === 'tiktok-disconnected';
+        }
+        $this->alone($did, fn () => $this->forget($did));
+
+        return $isConfirmed;
+    }
+
+    /** TikTok says the person withdrew, at that moment, the permission from their side. */
+    public function withdrawn(string $openId, int $at): void
+    {
+        foreach ($this->accounts->heldBy($openId, $at) as $did) {
+            $this->publications->cancelAllOf($did);
+            $this->alone($did, fn () => $this->forget($did));
+        }
+    }
+
+    /**
+     * The tokens, renewed once however many ask at the same time.
+     *
+     * @param string|null $refused an access token TikTok turned down before its end
+     * @return array{openId: string, access: string}
+     */
+    private function held(string $did, ?string $openId = null, ?string $refused = null): array
+    {
+        return $this->alone($did, function () use ($did, $openId, $refused): array {
             $held = $this->accounts->tokensOf($did) ?? throw new StudioRefusal('tiktok-disconnected', 409);
-            if ($held['accessEndsAt'] - self::LEAD_SECONDS > $this->clock->now()->getTimestamp()) {
-                return $held['access'];
+            if ($openId !== null && $held['openId'] !== $openId) {
+                throw new StudioRefusal('account-changed', 409);
+            }
+            if ($held['access'] !== $refused && $held['accessEndsAt'] - self::LEAD_SECONDS > $this->clock->now()->getTimestamp()) {
+                return $held;
             }
             try {
                 $tokens = $this->tiktok->refresh($held['refresh']);
@@ -60,29 +125,23 @@ final class Connections
             }
             $this->keep($did, $tokens);
 
-            return $tokens['access'];
+            return $tokens;
+        });
+    }
+
+    /**
+     * @template T
+     * @param \Closure(): T $work
+     * @return T
+     */
+    private function alone(string $did, \Closure $work): mixed
+    {
+        $lock = $this->locks->createLock('studio-tiktok-' . $did, 60);
+        $lock->acquire(true);
+        try {
+            return $work();
         } finally {
             $lock->release();
-        }
-    }
-
-    public function disconnect(string $did): void
-    {
-        $this->publications->cancelAllOf($did);
-        try {
-            $this->tiktok->revoke($this->accessFor($did));
-        } catch (StudioRefusal) {
-            // Already gone there, or out of reach: nothing stays here either way.
-        }
-        $this->forget($did);
-    }
-
-    /** TikTok says the person withdrew the permission from their side. */
-    public function withdrawn(string $openId): void
-    {
-        foreach ($this->accounts->heldBy($openId) as $did) {
-            $this->publications->cancelAllOf($did);
-            $this->forget($did);
         }
     }
 

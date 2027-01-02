@@ -11,7 +11,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * The few calls the studio makes to TikTok.
  *
  * A refusal it names keeps TikTok's own code after `tiktok:`; an answer that
- * never came is `tiktok-unavailable`.
+ * never came is `tiktok-unavailable`, and a call it turned away for now is
+ * `tiktok-busy`.
  */
 final class TikTok
 {
@@ -43,7 +44,9 @@ final class TikTok
 
     public function revoke(string $access): void
     {
-        $this->form('oauth/revoke/', ['token' => $access]);
+        if (is_string($this->form('oauth/revoke/', ['token' => $access])['error'] ?? null)) {
+            throw new StudioRefusal('tiktok-unavailable', 502);
+        }
     }
 
     /** @return array{nickname: string, username: ?string, avatar: ?string, privacyLevels: list<string>, commentsOff: bool, duetsOff: bool, stitchesOff: bool, mostSeconds: int} */
@@ -96,7 +99,9 @@ final class TikTok
         $said = $this->form('oauth/token/', $form);
         foreach (['open_id', 'access_token', 'refresh_token'] as $name) {
             if (!is_string($said[$name] ?? null) || $said[$name] === '') {
-                throw new StudioRefusal(isset($said['error']) ? 'tiktok-disconnected' : 'tiktok-unavailable', isset($said['error']) ? 409 : 502);
+                throw ($said['error'] ?? null) === 'invalid_grant'
+                    ? new StudioRefusal('tiktok-disconnected', 409)
+                    : new StudioRefusal('tiktok-unavailable', 502);
             }
         }
 
@@ -132,7 +137,8 @@ final class TikTok
                 in_array($code, ['access_token_invalid', 'scope_not_authorized'], true) => new StudioRefusal('tiktok-disconnected', 409),
                 in_array($code, self::CANNOT_POST_NOW, true) => new StudioRefusal('cannot-post-now', 409),
                 $code === 'unaudited_client_can_only_post_to_private_accounts' => new StudioRefusal('private-account-needed', 409),
-                $code === 'rate_limit_exceeded' || $code === 'internal_error' => new StudioRefusal('tiktok-unavailable', 503),
+                $code === 'rate_limit_exceeded' => new StudioRefusal('tiktok-busy', 503),
+                $code === 'internal_error' => new StudioRefusal('tiktok-unavailable', 503),
                 default => new StudioRefusal('tiktok:' . substr((string) preg_replace('/[^a-z0-9_]/', '', $code), 0, 80), 409),
             };
         }

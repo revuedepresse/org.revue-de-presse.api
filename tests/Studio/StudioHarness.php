@@ -78,7 +78,7 @@ final class StudioHarness implements Posts, SnapshotReader, CurrentDayReader, Li
         $this->selection = new Selection($this, new RankedStories($this, $this, $this, $this->clock), $this->clock);
         $this->tiktok = new TikTok(new MockHttpClient($this->answer(...)), 'key', 'secret');
         $this->connections = new Connections($this->accounts, $this->publications, $this->renders, $this->tiktok, new LockFactory(new InMemoryStore()), $this->clock);
-        $this->publisher = new Publisher($this->publications, $this->renders, $this->videos, $this->selection, $this->connections, $this->tiktok, $this->clock, new NullLogger());
+        $this->publisher = new Publisher($this->accounts, $this->publications, $this->renders, $this->videos, $this->selection, $this->connections, $this->tiktok, $this->clock, new NullLogger());
 
         $this->accounts->greet(self::ME, 'me.example');
         $this->accounts->greet(self::OTHER, 'other.example');
@@ -123,9 +123,14 @@ final class StudioHarness implements Posts, SnapshotReader, CurrentDayReader, Li
         return $id;
     }
 
+    public static function tiktokOf(string $did): string
+    {
+        return 'open-' . $did;
+    }
+
     public function connect(string $did = self::ME, int $seconds = 86_400): void
     {
-        $this->accounts->keepTokens($did, 'open-' . $did, 'access-1', 'refresh-1', $this->clock->now()->getTimestamp() + $seconds);
+        $this->accounts->keepTokens($did, self::tiktokOf($did), 'access-1', 'refresh-1', $this->clock->now()->getTimestamp() + $seconds);
     }
 
     /** @return resource */
@@ -179,7 +184,7 @@ final class StudioHarness implements Posts, SnapshotReader, CurrentDayReader, Li
             'post/publish/creator_info/query' => ['data' => self::creator(), 'error' => ['code' => 'ok']],
             'post/publish/video/init' => ['data' => ['publish_id' => 'pub-1'], 'error' => ['code' => 'ok']],
             'post/publish/status/fetch' => ['data' => ['status' => 'PUBLISH_COMPLETE', 'publicaly_available_post_id' => [7512345678901234567]], 'error' => ['code' => 'ok']],
-            'oauth/token' => ['open_id' => 'open-1', 'access_token' => 'access-2', 'refresh_token' => 'refresh-2', 'expires_in' => 86_400, 'scope' => 'user.info.basic,video.publish'],
+            'oauth/token' => ['open_id' => isset($read['refresh_token']) ? self::tiktokOf(self::ME) : 'open-1', 'access_token' => 'access-2', 'refresh_token' => 'refresh-2', 'expires_in' => 86_400, 'scope' => 'user.info.basic,video.publish'],
             default => [],
         });
     }

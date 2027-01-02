@@ -32,11 +32,11 @@ final class PublicationController
         $did = $this->caller->did($request);
         $body = StudioCaller::bodyOf($request);
         $zone = $body['zone'] ?? 'Europe/Paris';
-        if (!is_string($body['renderId'] ?? null) || !is_string($zone) || !in_array($zone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)) {
+        if (!is_string($body['renderId'] ?? null) || !is_string($body['account'] ?? null) || !is_string($zone) || !in_array($zone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)) {
             throw new StudioRefusal('bad-request');
         }
         $at = ($body['at'] ?? null) === null ? null : self::momentOf($body['at']);
-        $id = $this->publisher->ask($did, $body['renderId'], Choices::from($body), $at, $zone);
+        $id = $this->publisher->ask($did, $body['renderId'], $body['account'], Choices::from($body), $at, $zone);
 
         return new JsonResponse(self::told($this->publications->of($did, $id)), Response::HTTP_CREATED, self::NO_STORE);
     }

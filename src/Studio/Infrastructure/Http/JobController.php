@@ -34,7 +34,8 @@ final class JobController
     #[Route('/{id}/video', name: 'app_studio_job_video', requirements: ['id' => '[0-9a-f-]{36}'], methods: ['PUT'])]
     public function deliver(string $id, Request $request): Response
     {
-        $this->renders->deliver($id, $request->getContent(true));
+        $bytes = $request->headers->get('Content-Length');
+        $this->renders->deliver($id, $request->getContent(true), is_string($bytes) && ctype_digit($bytes) ? (int) $bytes : null);
 
         return new Response('', Response::HTTP_NO_CONTENT);
     }

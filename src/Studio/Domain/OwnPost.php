@@ -10,6 +10,7 @@ namespace App\Studio\Domain;
 final readonly class OwnPost
 {
     private const REFUSED_LABELS = ['porn', 'sexual', 'nudity', 'graphic-media', 'gore', '!hide', '!warn', '!takedown', '!suspend'];
+    private const ENDINGS = 'com|org|net|fr|eu|info|io|app|social|news|press|media|blog|tv|uk|ca|be|ch|coop|gov|edu';
     private const PICTURES = 'https://cdn.bsky.app/img/';
 
     /**
@@ -52,7 +53,7 @@ final readonly class OwnPost
         $embed = is_array($record['embed'] ?? null) ? $record['embed'] : [];
         $shown = is_array($view['embed'] ?? null) ? $view['embed'] : [];
         $handle = (string) ($author['handle'] ?? '');
-        $name = trim((string) ($author['displayName'] ?? ''));
+        $name = self::withoutAddresses((string) ($author['displayName'] ?? ''));
 
         return new self(
             $view['uri'],
@@ -118,7 +119,17 @@ final readonly class OwnPost
                 $left = $cut;
             }
         }
-        $left = (string) preg_replace('#https?://\S+#iu', '', $left);
+
+        return self::withoutAddresses($left);
+    }
+
+    /** TikTok refuses web addresses in a video, and a handle reads as one. */
+    private static function withoutAddresses(string $text): string
+    {
+        $left = (string) preg_replace('#https?://\S+#iu', '', $text);
+        $left = (string) preg_replace('/@([a-z0-9-]+)(?:\.[a-z0-9-]+)+/iu', '@$1', $left);
+        $left = (string) preg_replace('#(?<![\w@.-])(?:[a-z0-9-]+\.)+[a-z]{2,}/\S*#iu', '', $left);
+        $left = (string) preg_replace('#(?<![\w@.-])(?:www\.)?(?:[a-z0-9-]+\.)+(?:' . self::ENDINGS . ')(?![\w-]|\.\w)#iu', '', $left);
         $left = (string) preg_replace('/[ \t]+/u', ' ', $left);
 
         return trim((string) preg_replace('/ ?\n ?(?:\n ?)+/u', "\n\n", $left));
