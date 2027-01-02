@@ -24,6 +24,7 @@ final class SessionController
         private readonly Sessions $sessions,
         private readonly Accounts $accounts,
         private readonly StudioCaller $caller,
+        private readonly SiteProof $proof,
     ) {
     }
 
@@ -36,6 +37,9 @@ final class SessionController
         if (!is_string($did) || preg_match('/\Adid:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]{1,253})\z/', $did) !== 1
             || !is_string($handle) || preg_match('/\A[a-z0-9.-]{3,253}\z/i', $handle) !== 1) {
             throw new StudioRefusal('bad-request');
+        }
+        if (!$this->proof->holds($did, $handle, $body['until'] ?? null, $body['proof'] ?? null)) {
+            throw new StudioRefusal('bad-request', 403);
         }
 
         return new JsonResponse(

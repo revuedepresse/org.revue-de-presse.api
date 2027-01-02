@@ -30,6 +30,7 @@ when@prod:
             - { path: ^/api/threads/oauth/callback, role: PUBLIC_ACCESS }
             - { path: ^/api/threads/media/, role: PUBLIC_ACCESS }
             - { path: ^/api/studio/media/, role: PUBLIC_ACCESS }
+            - { path: ^/api/studio/jobs(/|$), role: ROLE_STUDIO_WORKER }
             - { path: ^/api,                        role: ROLE_USER }
 
 when@dev:
@@ -44,6 +45,7 @@ when@dev:
             - { path: ^/api/threads/oauth/callback, role: PUBLIC_ACCESS }
             - { path: ^/api/threads/media/, role: PUBLIC_ACCESS }
             - { path: ^/api/studio/media/, role: PUBLIC_ACCESS }
+            - { path: ^/api/studio/jobs(/|$), role: ROLE_STUDIO_WORKER }
             - { path: ^/api,                        role: ROLE_USER }
 
 when@test:
@@ -58,4 +60,5 @@ when@test:
             - { path: ^/api/threads/oauth/callback, role: PUBLIC_ACCESS }
             - { path: ^/api/threads/media/, role: PUBLIC_ACCESS }
             - { path: ^/api/studio/media/, role: PUBLIC_ACCESS }
+            - { path: ^/api/studio/jobs(/|$), role: ROLE_STUDIO_WORKER }
             - { path: ^/api,                        role: ROLE_USER }

@@ -17,6 +17,10 @@ services:
         arguments:
             $readings: '@limiter.studio_readings'
 
+    App\Studio\Infrastructure\Http\SiteProof:
+        arguments:
+            $key: '%env(string:STUDIO_SITE_KEY)%'
+
     App\Studio\Domain\Posts: '@App\Studio\Infrastructure\Bluesky\HttpPosts'
 
     App\Studio\Infrastructure\Ranking\RankedStories:

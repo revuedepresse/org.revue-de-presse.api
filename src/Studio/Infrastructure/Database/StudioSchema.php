@@ -43,6 +43,7 @@ CREATE TABLE studio_render (
     video_token TEXT,
     created_at BIGINT NOT NULL,
     claimed_at BIGINT,
+    claim_hash TEXT,
     ends_at BIGINT
 )
 SQL,

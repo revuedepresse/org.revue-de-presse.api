@@ -98,7 +98,8 @@ final class RendersTest extends TestCase
     {
         $this->studio->renders->ask(self::ME, 'fr', '2027-01-01', 1, []);
         $this->refuses('render-pending', fn () => $this->studio->renders->ask(self::ME, 'fr', '2027-01-01', 1, []));
-        $this->studio->renders->fail($this->studio->renders->claim()['id'] ?? '');
+        $job = $this->studio->renders->claim();
+        $this->studio->renders->fail($job['id'] ?? '', $job['claim'] ?? '');
 
         for ($i = 0; $i < 4; $i++) {
             $this->studio->video();
@@ -126,10 +127,11 @@ final class RendersTest extends TestCase
         $second = $this->studio->renders->ask(self::OTHER, 'fr', '2027-01-01', 1, []);
 
         self::assertSame(2, $this->studio->renders->placeOf($this->studio->renders->of(self::OTHER, $second)));
-        self::assertSame($first, $this->studio->renders->claim()['id'] ?? null);
+        $job = $this->studio->renders->claim();
+        self::assertSame($first, $job['id'] ?? null);
         self::assertNull($this->studio->renders->claim());
 
-        $this->studio->renders->deliver($first, StudioHarness::film());
+        $this->studio->renders->deliver($first, $job['claim'], StudioHarness::film());
         self::assertSame($second, $this->studio->renders->claim()['id'] ?? null);
     }
 
@@ -143,6 +145,23 @@ final class RendersTest extends TestCase
         $this->studio->clock->sleep(901);
         self::assertNull($this->studio->renders->claim());
         self::assertSame('failed', $this->studio->renders->of(self::ME, $id)['state']);
+    }
+
+    public function test_a_video_is_handed_back_only_by_the_run_that_took_it(): void
+    {
+        $id = $this->studio->renders->ask(self::ME, 'fr', '2027-01-01', 1, []);
+        $late = $this->studio->renders->claim()['claim'] ?? '';
+        $this->studio->clock->sleep(901);
+        $present = $this->studio->renders->claim()['claim'] ?? '';
+
+        foreach ([$late, ''] as $claim) {
+            $this->refuses('not-found', fn () => $this->studio->renders->deliver($id, $claim, StudioHarness::film()));
+            $this->studio->renders->fail($id, $claim);
+        }
+        self::assertSame('rendering', $this->studio->renders->of(self::ME, $id)['state']);
+
+        $this->studio->renders->deliver($id, $present, StudioHarness::film());
+        self::assertSame('ready', $this->studio->renders->of(self::ME, $id)['state']);
     }
 
     public function test_a_video_is_its_askers_alone_and_goes_after_a_day(): void
@@ -188,8 +207,7 @@ final class RendersTest extends TestCase
     public function test_the_words_of_a_video_that_failed_are_not_kept(): void
     {
         $id = $this->studio->renders->ask(self::ME, 'fr', '2027-01-01', 1, [['text' => 'My words']]);
-        $this->studio->renders->claim();
-        $this->studio->renders->fail($id);
+        $this->studio->renders->fail($id, $this->studio->renders->claim()['claim'] ?? '');
 
         self::assertSame('[]', $this->studio->renders->of(self::ME, $id)['cards']);
     }

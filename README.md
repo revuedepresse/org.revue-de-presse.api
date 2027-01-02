@@ -109,4 +109,6 @@ it again.
 |---|---|
 | `STUDIO_MEDIA_DIR` | A writable directory that outlives a release |
 | `STUDIO_MEDIA_BASE_URL` | The public origin of this API, verified in TikTok's portal |
+| `STUDIO_SITE_KEY` | Shared with the site alone, which signs with it each session it opens |
+| `STUDIO_WORKER_KEY` | The video worker's own, good for `/api/studio/jobs` and nothing else |
 | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | The application people authorise |

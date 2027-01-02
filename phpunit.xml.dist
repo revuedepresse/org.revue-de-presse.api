@@ -6,6 +6,8 @@
     <server name="APP_ENV" value="test" force="true"/>
     <server name="SHELL_VERBOSITY" value="-1"/>
     <server name="KERNEL_CLASS" value="App\Kernel"/>
+    <server name="STUDIO_SITE_KEY" value="the-site-key" force="true"/>
+    <server name="STUDIO_WORKER_KEY" value="the-worker-key" force="true"/>
     <server name="DATABASE_URL" value="sqlite:///:memory:" force="true"/>
   </php>
   <groups>

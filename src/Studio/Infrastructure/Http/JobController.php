@@ -13,10 +13,12 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 /**
  * Where the worker that makes the videos takes its work and hands it back.
  */
-#[IsGranted('ROLE_MEMBER')]
+#[IsGranted('ROLE_STUDIO_WORKER')]
 #[Route('/api/studio/jobs')]
 final class JobController
 {
+    private const CLAIM = 'X-Studio-Claim';
+
     public function __construct(private readonly Renders $renders)
     {
     }
@@ -35,15 +37,15 @@ final class JobController
     public function deliver(string $id, Request $request): Response
     {
         $bytes = $request->headers->get('Content-Length');
-        $this->renders->deliver($id, $request->getContent(true), is_string($bytes) && ctype_digit($bytes) ? (int) $bytes : null);
+        $this->renders->deliver($id, (string) $request->headers->get(self::CLAIM, ''), $request->getContent(true), is_string($bytes) && ctype_digit($bytes) ? (int) $bytes : null);
 
         return new Response('', Response::HTTP_NO_CONTENT);
     }
 
     #[Route('/{id}/failure', name: 'app_studio_job_failure', requirements: ['id' => '[0-9a-f-]{36}'], methods: ['POST'])]
-    public function fail(string $id): Response
+    public function fail(string $id, Request $request): Response
     {
-        $this->renders->fail($id);
+        $this->renders->fail($id, (string) $request->headers->get(self::CLAIM, ''));
 
         return new Response('', Response::HTTP_NO_CONTENT);
     }

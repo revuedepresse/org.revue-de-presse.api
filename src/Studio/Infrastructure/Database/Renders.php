@@ -105,7 +105,7 @@ final class Renders
         );
     }
 
-    /** @return array{id: string, cards: list<array<string, mixed>>}|null the next video to make, when none is being made */
+    /** @return array{id: string, claim: string, cards: list<array<string, mixed>>}|null the next video to make, when none is being made */
     public function claim(): ?array
     {
         $this->releaseAbandoned();
@@ -113,11 +113,12 @@ final class Renders
         if ($id === false) {
             return null;
         }
+        $claim = bin2hex(random_bytes(24));
         $claimed = $this->connection->executeStatement(
-            "UPDATE studio_render SET state = 'rendering', claimed_at = :now, attempts = attempts + 1
+            "UPDATE studio_render SET state = 'rendering', claimed_at = :now, claim_hash = :claim, attempts = attempts + 1
               WHERE id = :id AND state = 'queued'
                 AND NOT EXISTS (SELECT 1 FROM studio_render r WHERE r.state = 'rendering')",
-            ['now' => $this->now(), 'id' => $id],
+            ['now' => $this->now(), 'id' => $id, 'claim' => hash('sha256', $claim)],
         );
         if ($claimed !== 1) {
             return null;
@@ -125,20 +126,21 @@ final class Renders
 
         return [
             'id' => (string) $id,
+            'claim' => $claim,
             'cards' => json_decode((string) $this->connection->fetchOne('SELECT cards FROM studio_render WHERE id = ?', [$id]), true, 32, JSON_THROW_ON_ERROR),
         ];
     }
 
     /** @param resource $stream */
-    public function deliver(string $id, $stream, ?int $bytes = null): void
+    public function deliver(string $id, string $claim, $stream, ?int $bytes = null): void
     {
-        if ($this->connection->fetchOne("SELECT 1 FROM studio_render WHERE id = ? AND state = 'rendering'", [$id]) === false) {
+        if ($this->connection->fetchOne("SELECT 1 FROM studio_render WHERE id = ? AND state = 'rendering' AND claim_hash = ?", [$id, hash('sha256', $claim)]) === false) {
             throw new StudioRefusal('not-found', 404);
         }
         $token = $this->videos->keep($stream, $bytes);
         $kept = $this->connection->executeStatement(
-            "UPDATE studio_render SET state = 'ready', video_token = ?, ends_at = ? WHERE id = ? AND state = 'rendering'",
-            [$token, $this->now() + self::KEPT_SECONDS, $id],
+            "UPDATE studio_render SET state = 'ready', video_token = ?, ends_at = ? WHERE id = ? AND state = 'rendering' AND claim_hash = ?",
+            [$token, $this->now() + self::KEPT_SECONDS, $id, hash('sha256', $claim)],
         );
         if ($kept !== 1) {
             $this->videos->drop($token);
@@ -146,9 +148,9 @@ final class Renders
         }
     }
 
-    public function fail(string $id): void
+    public function fail(string $id, string $claim): void
     {
-        $this->connection->executeStatement("UPDATE studio_render SET state = 'failed', cards = '[]' WHERE id = ? AND state = 'rendering'", [$id]);
+        $this->connection->executeStatement("UPDATE studio_render SET state = 'failed', cards = '[]' WHERE id = ? AND state = 'rendering' AND claim_hash = ?", [$id, hash('sha256', $claim)]);
     }
 
     /** Whether a video can still be shown, and for how long it has to be. */

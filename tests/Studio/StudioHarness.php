@@ -117,8 +117,7 @@ final class StudioHarness implements Posts, SnapshotReader, CurrentDayReader, Li
     {
         $cards = $this->selection->cards(self::ME, '2027-01-01', 1, PublisherList::FrenchMedia, $this->uris(6), false);
         $id = $this->renders->ask($did, 'fr', '2027-01-01', 1, $cards);
-        $this->renders->claim();
-        $this->renders->deliver($id, self::film());
+        $this->renders->deliver($id, $this->renders->claim()['claim'] ?? '', self::film());
 
         return $id;
     }
