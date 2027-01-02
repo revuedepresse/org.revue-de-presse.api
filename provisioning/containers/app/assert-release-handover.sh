@@ -36,7 +36,7 @@ function inside() {
         "PROJECT_OWNER_UID=${OWNER}" "PROJECT_OWNER_GID=${GROUP}" > "${settings}"
     chown -R "${OWNER}:${OWNER}" "${release}"
 
-    printf '#!/bin/sh\nexit 0\n' > /usr/local/bin/composer
+    printf '#!/bin/sh\nprintf "%%s %%s\\n" "$1" "$COMPOSER_AUTH" >> /tmp/composer\n' > /usr/local/bin/composer
     chmod +x /usr/local/bin/composer
 
     if ! PROJECT=app bash -c 'source /scripts/install-app-requirements.sh' > /tmp/install 2>&1; then
@@ -47,6 +47,8 @@ function inside() {
     printf 'ok: the install step runs to its end\n'
 
     failures=0
+    check_as 0 0 "test \"\$(cat /tmp/composer)\" = 'install {\"github-oauth\":{\"github.com\":\"x\"}}'" \
+        'the token is handed to the installation alone, and saved nowhere'
     check_as "${SERVICE}" "${GROUP}" "touch ${release}/var/run/s && test \$(stat -c %g ${release}/var/run/s) = ${GROUP}" \
         'the service creates its socket, in the group the proxy reads'
     check_as "${SERVICE}" "${GROUP}" "test -r ${settings}" 'the service reads its settings'
