@@ -84,14 +84,17 @@ function install_app_requirements() {
     \chown "${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID}" "${project_dir}/.env.local"
     \chmod 0640 "${project_dir}/.env.local"
 
-    # [Command line github-oauth](https://getcomposer.org/doc/articles/authentication-for-private-packages.md#command-line-github-oauth)
-    composer config -g github-oauth.github.com "${GITHUB_API_TOKEN}"
+    # For this process only: `composer config` would write the token in the release.
+    local -x COMPOSER_AUTH
+    COMPOSER_AUTH="$(printf '{"github-oauth":{"github.com":"%s"}}' "${GITHUB_API_TOKEN}")"
 
     composer install \
         --prefer-dist \
         --no-dev \
         --no-interaction \
         --classmap-authoritative
+
+    unset COMPOSER_AUTH
 
     chown --verbose -R "${PROJECT_OWNER_UID}:${PROJECT_OWNER_GID}" /scripts
 
