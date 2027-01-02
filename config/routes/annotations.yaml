@@ -19,3 +19,9 @@ threads:
         path: ../../src/Threads/Infrastructure/Controller/
         namespace: App\Threads\Infrastructure\Controller
     type: attribute
+
+studio:
+    resource:
+        path: ../../src/Studio/Infrastructure/Http/
+        namespace: App\Studio\Infrastructure\Http
+    type: attribute

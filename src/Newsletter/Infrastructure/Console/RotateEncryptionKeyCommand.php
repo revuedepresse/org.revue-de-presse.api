@@ -17,6 +17,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand('newsletter:rotate-encryption-key', 'Re-encrypt every row using NEWSLETTER_ENCRYPTION_KEY_NEXT')]
 final class RotateEncryptionKeyCommand extends Command
 {
+    private const STUDIO_ROWS = 'SELECT did, tiktok_access, tiktok_refresh FROM studio_account WHERE tiktok_refresh IS NOT NULL';
     private const ROWS = 'SELECT email_hash, edition, email_encrypted FROM newsletter_subscribers';
 
     public function __construct(
@@ -35,7 +36,7 @@ final class RotateEncryptionKeyCommand extends Command
         }
 
         try {
-            $count = $this->connection->transactional(fn (): int => $this->reencrypt($next));
+            $count = $this->connection->transactional(fn (): int => $this->reencrypt($next) + $this->reencryptStudio($next));
         } catch (\RuntimeException $e) {
             $io->error(sprintf('Nothing was changed: %s. Keep both keys as they are.', $e->getMessage()));
             return Command::FAILURE;
@@ -72,6 +73,25 @@ final class RotateEncryptionKeyCommand extends Command
         }
 
         return $count;
+    }
+
+    private function reencryptStudio(string $next): int
+    {
+        $rows = $this->connection->fetchAllAssociative(self::STUDIO_ROWS);
+        foreach ($rows as $row) {
+            $sealed = [];
+            foreach (['tiktok_access', 'tiktok_refresh'] as $column) {
+                $raw = (string) base64_decode((string) $row[$column], true);
+                $token = EncryptedStringType::decrypt($raw, $this->key->primary()) ?? EncryptedStringType::decrypt($raw, $next);
+                if ($token === null) {
+                    throw new \RuntimeException('a studio connection does not open with either key');
+                }
+                $sealed[$column] = base64_encode(EncryptedStringType::encrypt($token, $next));
+            }
+            $this->connection->update('studio_account', $sealed, ['did' => $row['did']]);
+        }
+
+        return count($rows);
     }
 
     private static function bytes(mixed $value): string

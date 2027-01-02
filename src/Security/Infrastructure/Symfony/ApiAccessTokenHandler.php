@@ -17,11 +17,16 @@ final class ApiAccessTokenHandler implements AccessTokenHandlerInterface
     public function __construct(
         private readonly AccessTokenStore $store,
         private readonly EntityRepository $memberRepository,
+        #[\SensitiveParameter] private readonly string $studioWorkerKey = '',
     ) {
     }
 
     public function getUserBadgeFrom(string $accessToken): UserBadge
     {
+        if ($this->studioWorkerKey !== '' && hash_equals($this->studioWorkerKey, $accessToken)) {
+            return new UserBadge('studio-worker', static fn (): UserInterface => new StudioWorkerCaller());
+        }
+
         $record = $this->store->resolve($accessToken);
         if ($record === null) {
             throw new BadCredentialsException('Invalid or expired access token.');

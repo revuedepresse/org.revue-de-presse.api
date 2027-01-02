@@ -1,6 +1,7 @@
 imports:
     - { resource: services/repository.yml }
     - { resource: services/security.yml }
+    - { resource: services/studio.yml }
 
 services:
     _defaults:

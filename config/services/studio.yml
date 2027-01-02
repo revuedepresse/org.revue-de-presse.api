@@ -1,0 +1,38 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    App\Studio\Infrastructure\:
+        resource: '../../src/Studio/Infrastructure/'
+        exclude:
+            - '../../src/Studio/Infrastructure/Database/Migrations/'
+            - '../../src/Studio/Infrastructure/Database/StudioSchema.php'
+
+    App\Studio\Infrastructure\Http\:
+        resource: '../../src/Studio/Infrastructure/Http/'
+        tags: ['controller.service_arguments']
+
+    App\Studio\Infrastructure\Http\StudioCaller:
+        arguments:
+            $readings: '@limiter.studio_readings'
+
+    App\Studio\Infrastructure\Http\SiteProof:
+        arguments:
+            $key: '%env(string:STUDIO_SITE_KEY)%'
+
+    App\Studio\Domain\Posts: '@App\Studio\Infrastructure\Bluesky\HttpPosts'
+
+    App\Studio\Infrastructure\Ranking\RankedStories:
+        arguments:
+            $running: '@App\NewsReview\Infrastructure\Repository\DbalCurrentDayReader'
+
+    App\Studio\Infrastructure\Media\Videos:
+        arguments:
+            $directory: '%env(resolve:STUDIO_MEDIA_DIR)%'
+            $publicBaseUrl: '%env(STUDIO_MEDIA_BASE_URL)%'
+
+    App\Studio\Infrastructure\TikTok\TikTok:
+        arguments:
+            $clientKey: '%env(string:TIKTOK_CLIENT_KEY)%'
+            $clientSecret: '%env(string:TIKTOK_CLIENT_SECRET)%'

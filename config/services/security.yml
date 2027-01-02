@@ -30,6 +30,7 @@ services:
     App\Security\Infrastructure\Symfony\ApiAccessTokenHandler:
         arguments:
             $memberRepository: '@App\Membership\Infrastructure\Repository\MemberRepository'
+            $studioWorkerKey:  '%env(string:STUDIO_WORKER_KEY)%'
 
     App\Security\Infrastructure\ApiPlatform\State\TokenProcessor: ~
 
@@ -209,6 +210,7 @@ services:
             $tokenMintLimiterFactory:        '@limiter.token_mint'
             $deviceTokenMintLimiterFactory:  '@limiter.device_token_mint'
             $tiktokExchangeLimiterFactory:   '@limiter.tiktok_exchange'
+            $studioLimiterFactory:           '@limiter.studio'
             $highlightsLimiterFactory:       '@limiter.highlights'
             $docsLimiterFactory:             '@limiter.docs'
             $logger: '@logger'

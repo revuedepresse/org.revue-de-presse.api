@@ -18,6 +18,7 @@ final class RateLimitSubscriber implements EventSubscriberInterface
         private readonly RateLimiterFactory $tokenMintLimiterFactory,
         private readonly RateLimiterFactory $deviceTokenMintLimiterFactory,
         private readonly RateLimiterFactory $tiktokExchangeLimiterFactory,
+        private readonly RateLimiterFactory $studioLimiterFactory,
         private readonly RateLimiterFactory $highlightsLimiterFactory,
         private readonly RateLimiterFactory $docsLimiterFactory,
         private readonly LoggerInterface $logger,
@@ -43,6 +44,9 @@ final class RateLimitSubscriber implements EventSubscriberInterface
         }
 
         $key = ClientAddressKey::of($request);
+        if ($factory === $this->studioLimiterFactory) {
+            $key .= hash('sha256', (string) $request->headers->get('X-Studio-Session', ''));
+        }
 
         try {
             $limit = $factory->create($key)->consume(1);
@@ -75,6 +79,9 @@ final class RateLimitSubscriber implements EventSubscriberInterface
         }
         if (self::names($path, '/api/tiktok/oauth/exchange')) {
             return $this->tiktokExchangeLimiterFactory;
+        }
+        if (str_starts_with($path, '/api/studio/')) {
+            return $this->studioLimiterFactory;
         }
         if (str_starts_with($path, '/api/docs')) {
             return $this->docsLimiterFactory;
