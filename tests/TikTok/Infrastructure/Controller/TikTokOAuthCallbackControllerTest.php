@@ -108,4 +108,46 @@ class TikTokOAuthCallbackControllerTest extends WebTestCase
 
         self::assertSame(200, $client->getResponse()->getStatusCode());
     }
+
+    public function test_hands_a_sign_in_the_studio_started_to_the_studio(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/api/tiktok/oauth/callback', [
+            'code'   => 'a&b=c*',
+            'state'  => 'studio.xyz',
+            'scopes' => 'user.info.basic',
+        ]);
+
+        $response = $client->getResponse();
+        self::assertSame(303, $response->getStatusCode());
+        self::assertSame(
+            'https://revue-de-presse.org/api/studio/tiktok/callback?code=a%26b%3Dc%2A&state=studio.xyz',
+            $response->headers->get('Location'),
+        );
+        self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+    }
+
+    public function test_hands_a_refusal_to_the_studio_too(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/api/tiktok/oauth/callback', [
+            'error' => 'access_denied',
+            'state' => 'studio.xyz',
+        ]);
+
+        self::assertSame(
+            'https://revue-de-presse.org/api/studio/tiktok/callback?state=studio.xyz&error=access_denied',
+            $client->getResponse()->headers->get('Location'),
+        );
+    }
+
+    public function test_keeps_a_sign_in_that_only_resembles_the_studios(): void
+    {
+        $client = static::createClient();
+        foreach (['studio', 'xstudio.abc', 'Studio.abc'] as $state) {
+            $client->request('GET', '/api/tiktok/oauth/callback', ['code' => 'c', 'state' => $state]);
+
+            self::assertSame(200, $client->getResponse()->getStatusCode(), $state);
+        }
+    }
 }
