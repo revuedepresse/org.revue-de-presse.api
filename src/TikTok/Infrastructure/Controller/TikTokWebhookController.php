@@ -6,6 +6,7 @@ namespace App\TikTok\Infrastructure\Controller;
 use App\TikTok\Infrastructure\Http\TikTokWebhookVerificationException;
 use App\TikTok\Infrastructure\Http\TikTokWebhookVerifier;
 use App\TikTok\Infrastructure\Http\UnconfiguredTikTokWebhookException;
+use App\Studio\Infrastructure\TikTok\Connections;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -26,6 +27,7 @@ final class TikTokWebhookController
 {
     public function __construct(
         private readonly TikTokWebhookVerifier $verifier,
+        private readonly Connections $connections,
         private readonly LoggerInterface $logger = new NullLogger(),
     ) {
     }
@@ -57,6 +59,10 @@ final class TikTokWebhookController
             $envelope->event,
             $envelope->user_openid ?? '-',
         ));
+
+        if ($envelope->event === 'authorization.removed' && $envelope->user_openid !== null) {
+            $this->connections->withdrawn($envelope->user_openid);
+        }
 
         return new JsonResponse(['ok' => true], Response::HTTP_OK, ['Cache-Control' => 'no-store']);
     }

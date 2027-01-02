@@ -24,6 +24,7 @@ final class RotateEncryptionKeyCommandTest extends TestCase
         $this->new = base64_encode(random_bytes(32));
         $this->db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $this->db->executeStatement('CREATE TABLE newsletter_subscribers (email_hash TEXT, edition TEXT, email_encrypted BLOB)');
+        $this->db->executeStatement('CREATE TABLE studio_account (did TEXT, tiktok_access TEXT, tiktok_refresh TEXT)');
     }
 
     public function test_every_address_opens_with_the_next_key_alone(): void
@@ -45,6 +46,21 @@ final class RotateEncryptionKeyCommandTest extends TestCase
 
         self::assertSame(1, $this->rotate($this->new)->getStatusCode());
         self::assertSame(['alice@example.com', null], $this->readWith($this->old));
+    }
+
+    public function test_the_studio_connections_follow_or_nothing_does(): void
+    {
+        $this->store('alice@example.com', $this->old);
+        $seal = static fn (string $token, string $key): string => base64_encode(EncryptedStringType::encrypt($token, (new StaticEncryptionKey($key))->primary()));
+        $this->db->insert('studio_account', ['did' => 'a', 'tiktok_access' => $seal('access', $this->old), 'tiktok_refresh' => $seal('refresh', base64_encode(random_bytes(32)))]);
+
+        self::assertSame(1, $this->rotate($this->new)->getStatusCode());
+        self::assertSame(['alice@example.com'], $this->readWith($this->old));
+
+        $this->db->update('studio_account', ['tiktok_refresh' => $seal('refresh', $this->old)], ['did' => 'a']);
+        self::assertSame(0, $this->rotate($this->new)->getStatusCode());
+        $kept = (string) $this->db->fetchOne('SELECT tiktok_refresh FROM studio_account');
+        self::assertSame('refresh', EncryptedStringType::decrypt((string) base64_decode($kept, true), (new StaticEncryptionKey($this->new))->primary()));
     }
 
     public function test_it_needs_a_next_key(): void
